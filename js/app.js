@@ -18,12 +18,25 @@
   /* ---------- Utilidades ---------- */
   const daEpoca = p => (p.epoca || []).includes(mesAtual);
   const porcoesBase = () => Store.get().pessoas.filter(p => p.porDefeito).reduce((s, p) => s + (+p.porcao || 1), 0) || 1;
-  function toast(txt) {
+  // Aviso em baixo. Se os dados acabaram de mudar, traz o botão "Desfazer".
+  let mudouAgora = false;
+  function toast(txt, comDesfazer) {
+    const desf = (comDesfazer ?? mudouAgora) && Store.podeDesfazer();
+    mudouAgora = false;
     document.querySelectorAll('.toast').forEach(x => x.remove());
     const t = document.createElement('div');
-    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = txt;
+    t.className = 'toast'; t.setAttribute('role', 'status');
+    const sp = document.createElement('span'); sp.textContent = txt; t.appendChild(sp);
+    if (desf) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'desfazer'; b.textContent = '↶ Desfazer';
+      b.onclick = () => { t.remove(); desfazer(); };
+      t.appendChild(b);
+    }
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2800);
+    setTimeout(() => t.remove(), desf ? 7000 : 2800);
+  }
+  function desfazer() {
+    if (!Store.desfazer()) { toast('Não há nada para desfazer', false); return; }
   }
   function aplicarDefinicoes() {
     const d = Store.get().definicoes, r = document.documentElement;
@@ -57,11 +70,12 @@
       <div class="rolo">${lista.map(p => cartao(p, subFn ? subFn(p) : '')).join('')}</div></section>` : '';
 
   /* ---------- Navegação ---------- */
-  function mudarTab(t) {
+  function mudarTab(t, inicial) {
     tab = t;
     document.querySelectorAll('.menu button[data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     render();
     window.scrollTo(0, 0);
+    if (inicial) history.replaceState({ tab, passo: passoAtual }, ''); else guardarNav();
   }
   function render() {
     aplicarDefinicoes();
@@ -124,7 +138,9 @@
   }
   function cabPassos(n) {
     return `<div class="cab"><span class="over">Planear · passo ${n} de 5</span>
-      <ol class="passos" aria-label="Passos">${PASSOS.map((t, i) => `<li ${i + 1 === n ? 'aria-current="step"' : ''} class="${i + 1 < n ? 'feito' : ''}"><span>${i + 1}</span>${t}</li>`).join('')}</ol></div>`;
+      <ol class="passos" aria-label="Passos">${PASSOS.map((t, i) => i + 1 < n
+        ? `<li class="feito"><button class="passo-b" data-ir-passo="${i + 1}" aria-label="Voltar ao passo ${i + 1}: ${t}"><span>✓</span>${t}</button></li>`
+        : `<li ${i + 1 === n ? 'aria-current="step"' : ''}><span>${i + 1}</span>${t}</li>`).join('')}</ol></div>`;
   }
 
   function renderInicio() {
@@ -134,13 +150,29 @@
     if (passoAtual <= 2 && !rascunho) rascunho = novoRascunho();
     ({ 1: passo1, 2: passo2, 3: passo3, 4: passo4, 5: passo5 })[passoAtual]();
   }
+  // Botão "voltar" do telemóvel: recua um passo ou fecha a folha aberta, em vez de sair da app.
+  let ignorarPop = false;
+  function guardarNav() { history.pushState({ tab, passo: passoAtual }, ''); }
+  function abrirFolha() { if (!folha.open) { folha.showModal(); history.pushState({ tab, passo: passoAtual, folha: true }, ''); } }
+  window.addEventListener('popstate', e => {
+    if (ignorarPop) { ignorarPop = false; return; }
+    if (folha.open) { folha.dataset.porVoltar = '1'; folha.close(); return; }
+    const st = e.state || { tab: 'inicio', passo: passoAtual };
+    tab = st.tab || 'inicio';
+    passoAtual = st.passo ?? null;
+    if (tab === 'inicio' && passoAtual != null && passoAtual <= 2 && !rascunho) rascunho = Store.get().plano ? rascunhoDoPlano(Store.get().plano) : novoRascunho();
+    if (tab === 'inicio' && passoAtual >= 3 && !Store.get().plano) passoAtual = 1;
+    document.querySelectorAll('.menu button[data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    render(); window.scrollTo(0, 0);
+  });
   function irPara(n) {
     passoAtual = n;
-    if (n >= 3) Store.mudarPlano(p => { if (p.passo !== 'feito') p.passo = n; });
+    if (n >= 3) Store.mudarPlanoNav(p => { if (p.passo !== 'feito') p.passo = n; });
     tab = 'inicio';
     document.querySelectorAll('.menu button[data-tab]').forEach(b => b.dataset.tab === 'inicio' ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     render();
     window.scrollTo(0, 0);
+    guardarNav();
   }
 
   // Passo 1: quem come em cada refeição
@@ -162,7 +194,7 @@
           ${['almoco', 'jantar'].map(t => { const s = r.slots[chave(d, t)]; return `<button class="gs-cel ${s.ativo ? '' : 'off'}" role="cell" data-p1-quem="${chave(d, t)}" aria-label="${esc(Plano.nomeDia(d, true))}, ${NOME_REF[t]}: ${s.ativo ? esc(nomesPessoas(s.pessoas) || 'ninguém') + (s.sopa ? ', com sopa' : '') : 'não planear'}">
             ${s.ativo ? `${s.pessoas.length ? avatares(s.pessoas) : '<span class="gs-ninguem">Ninguém</span>'}<span class="gs-info">${s.pessoas.length} ${s.pessoas.length === 1 ? 'pessoa' : 'pessoas'}${s.sopa ? ' · 🥣' : ''}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`; }).join('')}</div>`; }).join('')}
       </div>
-      <div class="acoes" style="margin:0 16px"><button class="btn pri" id="p1-seguir" ${ativos ? '' : 'disabled'}>Continuar com ${ativos} ${ativos === 1 ? 'refeição' : 'refeições'}</button></div>
+      <div class="acoes" style="margin:0 16px">${Store.get().plano ? '<button class="btn" id="p1-cancelar">← Voltar ao plano atual</button>' : ''}<button class="btn pri" id="p1-seguir" ${ativos ? '' : 'disabled'}>Continuar com ${ativos} ${ativos === 1 ? 'refeição' : 'refeições'}</button></div>
     </div>`;
   }
   function quemCome(k) {
@@ -202,7 +234,7 @@
       else if (b.dataset.acao === 'fechar') folha.close();
     };
     folha.onsubmit = null;
-    if (!folha.open) folha.showModal();
+    abrirFolha();
     folha.scrollTop = 0;
   }
   // Passo 2: há alguma coisa a ter em conta?
@@ -216,7 +248,7 @@
         <div class="etq-sel">${['A vizinha deu-nos ', 'Acaba na sexta: ', 'Temos muito '].map(t => `<button class="chip" data-p2-ex="${esc(t)}">${esc(t.trim().replace(/:$/, ''))}…</button>`).join('')}</div>
         <p id="p2-entendi" class="entendi" ${itens.length ? '' : 'hidden'}>Vou dar prioridade a pratos com: <b>${esc(itens.join(', ').toLowerCase())}</b></p>
       </section>
-      <div class="acoes" style="margin:0 16px"><button class="btn" id="p2-voltar">Voltar</button><button class="btn" id="p2-nada">Nada, obrigado</button><button class="btn pri" id="p2-seguir">Fazer o plano</button></div>
+      <div class="acoes" style="margin:0 16px"><button class="btn" id="p2-voltar">← Voltar</button><button class="btn" id="p2-nada">Nada, obrigado</button><button class="btn pri" id="p2-seguir">Fazer o plano</button></div>
     </div>`;
     const ta = $('#p2-texto');
     ta.addEventListener('input', () => {
@@ -277,7 +309,7 @@
     ecra.innerHTML = `<div class="pag" style="gap:16px">${cabPassos(3)}
       <div class="bloco"><h2 class="t">O vosso plano</h2><p class="mute">Toque em "Trocar" para ver 3 alternativas, ou na imagem para mudar quem come, marcar take away ou restos.${plano.itens?.length ? ` Dei prioridade a: ${esc(plano.itens.join(', ').toLowerCase())}.` : ''}</p></div>
       <div class="plano">${listaPlano(false)}</div>
-      <div class="acoes" style="margin:0 16px"><button class="btn" id="p3-voltar">Voltar</button><button class="btn" id="p3-refazer">Fazer outro plano</button><button class="btn pri" id="p3-seguir">Está bom, continuar</button></div>
+      <div class="acoes" style="margin:0 16px"><button class="btn" id="p3-voltar">← Voltar</button><button class="btn" id="p3-refazer">Fazer outro plano</button><button class="btn pri" id="p3-seguir">Está bom, continuar</button></div>
     </div>`;
   }
   // Passo 4: escolher supermercado
@@ -287,7 +319,7 @@
       <section class="bloco"><h2 class="t">Onde vão às compras?</h2>
         <div class="lojas">${Plano.LOJAS.map(l => `<button class="loja" data-loja="${l.id}" aria-pressed="${plano.loja === l.id}">${l.nome}</button>`).join('')}</div>
         <p class="mute">Ver as promoções da semana no site de cada loja: ${Plano.LOJAS.map(l => `<a href="${l.site}" target="_blank" rel="noopener">${l.nome}</a>`).join(' · ')}</p></section>
-      <div class="acoes" style="margin:0 16px"><button class="btn" id="p4-voltar">Voltar</button></div>
+      <div class="acoes" style="margin:0 16px"><button class="btn" id="p4-voltar">← Voltar</button></div>
     </div>`;
   }
   // Passo 5: lista para ir marcando
@@ -314,7 +346,7 @@
         <button class="btn" data-ir="4">Mudar de loja</button></div>
       <form class="add" id="f-extra"><input id="extra" placeholder="Acrescentar: detergente, fruta…" aria-label="Acrescentar à lista"><button class="btn pri">Juntar</button></form>
       <div class="lista-c">${corpo || '<p class="vazio">Nada para comprar.</p>'}</div>
-      ${comPassos ? `<div class="acoes" style="margin:0 16px"><button class="btn" data-ir="3">Ver o plano</button><button class="btn pri" id="p5-fim">Terminar planeamento</button></div>` : ''}
+      ${comPassos ? `<div class="acoes" style="margin:0 16px"><button class="btn" data-ir="4">← Voltar</button><button class="btn" data-ir="3">Ver o plano</button><button class="btn pri" id="p5-fim">Terminar planeamento</button></div>` : ''}
     </div>`;
   }
   function passo5() { ecra.innerHTML = htmlLista(true); }
@@ -402,7 +434,7 @@
       else if (t.dataset.rEstado) { Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === id); x.estado = t.dataset.rEstado; if (x.estado !== 'restos') delete x.deId; if (x.estado !== 'cozinhar') pl.refeicoes.forEach(y => { if (y.deId === id) { y.estado = 'cozinhar'; delete y.deId; } }); }); abrirRefeicao(id); }
     };
     folha.onsubmit = null;
-    if (!folha.open) folha.showModal();
+    abrirFolha();
     folha.scrollTop = 0;
   }
   function editarPreferido(nome) {
@@ -418,7 +450,7 @@
     </div></form>`;
     folha.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.acao === 'fechar') folha.close(); else if (b.dataset.acao === 'limpar') { Store.definirPreferido(plano.loja, nome, ''); folha.close(); } };
     folha.onsubmit = e => { e.preventDefault(); Store.definirPreferido(plano.loja, nome, $('#pref-txt').value.trim()); folha.close(); toast('Guardado'); };
-    if (!folha.open) folha.showModal();
+    abrirFolha();
   }
   function novaRotina() {
     const { pessoas, pratos } = Store.get();
@@ -446,7 +478,7 @@
       if (rascunho && passoAtual != null && passoAtual <= 2) aplicarRotinas(rascunho.slots);
       folha.close(); toast(rascunho && passoAtual <= 2 ? 'Rotina guardada e aplicada a este plano.' : 'Rotina guardada. Vale a partir do próximo plano.');
     };
-    if (!folha.open) folha.showModal();
+    abrirFolha();
   }
   function marcarFeito(id) {
     let antes;
@@ -489,7 +521,7 @@
       else if (t.dataset.acao === 'fechar') folha.close();
     };
     folha.onchange = e => { if (e.target.id === 't-outro' && e.target.value) escolher(e.target.value); };
-    if (!folha.open) folha.showModal();
+    abrirFolha();
     folha.scrollTop = 0;
   }
 
@@ -512,6 +544,8 @@
       passo1();
     }
     else if (t.id === 'p1-seguir') irPara(2);
+    else if (t.id === 'p1-cancelar') { const pl = Store.get().plano; rascunho = null; if (pl.passo === 'feito') { passoAtual = null; render(); guardarNav(); } else irPara(pl.passo); }
+    else if (t.dataset.irPasso) { const n = +t.dataset.irPasso; if (n <= 2 && !rascunho) rascunho = rascunhoDoPlano(Store.get().plano); irPara(n); }
     else if (t.id === 'p1-repetir') { r.terEmConta = ''; fazerPlano(true); toast('Mesmos pratos do plano anterior'); }
     else if (t.dataset.p2Ex) { const ta = $('#p2-texto'); ta.value = (ta.value ? ta.value.trim() + ', ' : '') + t.dataset.p2Ex; ta.dispatchEvent(new Event('input')); ta.focus(); }
     else if (t.id === 'p2-voltar') irPara(1);
@@ -522,7 +556,7 @@
     else if (t.id === 'p3-seguir') irPara(Store.get().plano.loja ? 5 : 4);
     else if (t.dataset.loja) { Store.mudarPlano(pl => { pl.loja = t.dataset.loja; }); if (tab === 'compras') renderCompras(); else irPara(5); }
     else if (t.id === 'p4-voltar') irPara(3);
-    else if (t.id === 'p5-fim') { Store.mudarPlano(pl => { pl.passo = 'feito'; }); passoAtual = null; rascunho = null; render(); window.scrollTo(0, 0); toast('Plano pronto. Bom apetite!'); }
+    else if (t.id === 'p5-fim') { Store.mudarPlano(pl => { pl.passo = 'feito'; }); passoAtual = null; rascunho = null; render(); window.scrollTo(0, 0); toast('Plano pronto. Bom apetite!'); guardarNav(); }
     else if (t.dataset.ir) irPara(+t.dataset.ir);
     else if (t.dataset.trocar) trocarRefeicao(t.dataset.trocar);
     else if (t.dataset.trocarSopa) trocarRefeicao(t.dataset.trocarSopa, 'sopa');
@@ -530,12 +564,12 @@
     else if (t.dataset.feito) marcarFeito(t.dataset.feito);
     else if (t.dataset.tabIr) mudarTab(t.dataset.tabIr);
     else if (t.dataset.pref) editarPreferido(t.dataset.pref);
-    else if (t.id === 'nova-semana') { rascunho = novoRascunho(); passoAtual = 1; render(); window.scrollTo(0, 0); }
+    else if (t.id === 'nova-semana') { rascunho = novoRascunho(); passoAtual = 1; render(); window.scrollTo(0, 0); guardarNav(); }
   });
   ecra.addEventListener('change', e => {
     if (e.target.dataset.p1Ativo) { rascunho.slots[e.target.dataset.p1Ativo].ativo = e.target.checked; passo1(); return; }
     const k = e.target.dataset.marcar;
-    if (k != null) Store.mudarPlano(pl => { pl.marcados[k] = e.target.checked; });
+    if (k != null) { Store.mudarPlano(pl => { pl.marcados[k] = e.target.checked; }); toast(e.target.checked ? 'No carrinho ✓' : 'Tirado do carrinho'); }
   });
   ecra.addEventListener('submit', e => {
     if (e.target.id !== 'f-extra') return;
@@ -614,7 +648,7 @@
     };
     folha.onsubmit = null;
     desenhar();
-    if (!folha.open) folha.showModal();
+    abrirFolha();
     folha.scrollTop = 0;
   }
 
@@ -686,7 +720,7 @@
       verPrato(p.id);
     };
     desenhar();
-    if (!folha.open) folha.showModal();
+    abrirFolha();
     folha.scrollTop = 0;
   }
 
@@ -762,9 +796,26 @@
     if (b.id === 'mic') toast('A voz chega na fase 5. Por agora usem os botões.');
     else if (b.dataset.tab) mudarTab(b.dataset.tab);
   });
-  folha.addEventListener('close', () => { folha.onchange = null; folha.onsubmit = null; if (tab === 'inicio' && passoAtual === 1) passo1(); else if (tab !== 'mais') render(); });
+  folha.addEventListener('close', () => {
+    if (folha.dataset.porVoltar) delete folha.dataset.porVoltar;
+    else if (history.state && history.state.folha) { ignorarPop = true; history.back(); }
+    folha.onchange = null; folha.onsubmit = null; if (tab === 'inicio' && passoAtual === 1) passo1(); else if (tab !== 'mais') render(); });
 
   // Re-render do ecrã quando os dados mudam, sem fechar uma folha aberta.
-  Store.onChange(() => { if (!folha.open) render(); else aplicarDefinicoes(); });
-  mudarTab('inicio');
+  Store.onChange((s, tipo) => {
+    if (tipo === 'desfazer') {
+      const pl = Store.get().plano;
+      if (passoAtual == null || passoAtual >= 3) passoAtual = pl && pl.passo !== 'feito' ? pl.passo : (pl ? null : 1);
+      if (folha.open) folha.close();
+      render();
+      toast('Desfeito. Ficou como estava antes.', false);
+      return;
+    }
+    if (!folha.open) render(); else aplicarDefinicoes();
+    if (tipo === 'mudou') { mudouAgora = true; queueMicrotask(() => { if (mudouAgora) toast('Guardado'); }); }
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea, select')) { e.preventDefault(); desfazer(); }
+  });
+  mudarTab('inicio', true);
 }

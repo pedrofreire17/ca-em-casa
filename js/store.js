@@ -42,9 +42,15 @@
   let state = load();
   const listeners = new Set();
 
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* sem espaço ou bloqueado */ }
-    listeners.forEach(fn => fn(state));
+  // Desfazer: guarda as últimas 30 versões dos dados (só nesta sessão).
+  let ultimo = JSON.stringify(state);
+  const pilha = [];
+  function save(tipo) {
+    const novo = JSON.stringify(state);
+    if (novo !== ultimo && tipo !== 'nav') { pilha.push(ultimo); if (pilha.length > 30) pilha.shift(); }
+    ultimo = novo;
+    try { localStorage.setItem(KEY, novo); } catch (e) { /* sem espaço ou bloqueado */ }
+    listeners.forEach(fn => fn(state, tipo || 'mudou'));
   }
 
   const uid = () => Math.random().toString(36).slice(2, 10);
@@ -78,6 +84,17 @@
       state.plano = plano; save();
     },
     mudarPlano(fn) { if (state.plano) { fn(state.plano); save(); } },
+    // Mudança de passo: guarda, mas não conta como alteração a desfazer.
+    mudarPlanoNav(fn) { if (state.plano) { fn(state.plano); save('nav'); } },
+    podeDesfazer: () => pilha.length > 0,
+    desfazer() {
+      if (!pilha.length) return false;
+      ultimo = pilha.pop();
+      state = JSON.parse(ultimo);
+      try { localStorage.setItem(KEY, ultimo); } catch (e) { /* ignorar */ }
+      listeners.forEach(fn => fn(state, 'desfazer'));
+      return true;
+    },
     apagarPlano() { state.plano = null; save(); },
     pontuar(id, delta) { const p = state.pratos.find(x => x.id === id); if (p) { p.pontos = (p.pontos || 0) + delta; save(); } },
 

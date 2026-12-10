@@ -22,6 +22,7 @@ python3 tests/f.py   # fluxo completo de planeamento
 python3 tests/s.py   # sopa + prato
 python3 tests/r.py   # rotinas, a dobrar, marmitas, preferidos, repetir
 python3 tests/t.py   # pratos, pessoas e definições
+python3 tests/u.py   # voltar atrás e desfazer
 ```
 
 ## Estrutura

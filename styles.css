@@ -144,7 +144,9 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 .opinioes li { background: var(--surf); border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; }
 .opinioes small { color: var(--mute); font-weight: 700; }
 
-.toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 800; z-index: 50; max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 8px 8px 18px; min-height: 52px; border-radius: 14px; font-weight: 700; z-index: 50; width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.toast span { padding: 4px 10px 4px 0; }
+.toast .desfazer { flex: none; border: 0; border-radius: 10px; min-height: 44px; padding: 0 14px; background: var(--acc); color: #fff; font-weight: 800; font-size: calc(16px * var(--esc)); }
 @media (min-width: 900px) { .toast { bottom: 32px; } }
 @media (prefers-reduced-motion: no-preference) { .prato { transition: transform 0.15s; } .prato:active { transform: scale(0.97); } }
 @media (min-width: 900px) { .rolo > .prato { width: calc(190px * var(--esc)); } .hero { min-height: 440px; } }
@@ -248,3 +250,8 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 .pref-b { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; font-size: 22px; color: #a16207; }
 .pref-b:hover { background: var(--surf); }
 .compras label.feito .pref { opacity: 0.55; }
+
+/* Passos já feitos: tocar para voltar */
+.passo-b { border: 0; background: none; padding: 0; display: grid; justify-items: center; gap: 4px; font: inherit; color: inherit; cursor: pointer; }
+.passo-b span { width: 34px; height: 34px; border-radius: 50%; display: grid; place-content: center; border: 2px solid var(--ok); background: var(--ok); color: #fff; font-size: 15px; }
+.passo-b:hover span { box-shadow: 0 0 0 4px var(--acc-suave); }

@@ -255,3 +255,11 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 .passo-b { border: 0; background: none; padding: 0; display: grid; justify-items: center; gap: 4px; font: inherit; color: inherit; cursor: pointer; }
 .passo-b span { width: 34px; height: 34px; border-radius: 50%; display: grid; place-content: center; border: 2px solid var(--ok); background: var(--ok); color: #fff; font-size: 15px; }
 .passo-b:hover span { box-shadow: 0 0 0 4px var(--acc-suave); }
+
+/* Voz */
+.voz-mic { justify-self: center; width: 96px; height: 96px; border-radius: 50%; border: 0; background: var(--acc); color: #fff; display: grid; place-content: center; box-shadow: 0 10px 24px rgba(36, 86, 230, 0.35); }
+.voz-mic svg { width: 44px; height: 44px; }
+.voz-mic.a-ouvir { background: #dc2626; animation: pulsar 1.2s infinite; }
+@keyframes pulsar { 50% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0.18); } }
+@media (prefers-reduced-motion: reduce) { .voz-mic.a-ouvir { animation: none; } }
+.voz-resp { background: var(--acc-suave); border-radius: 14px; padding: 12px 14px; font-weight: 700; }

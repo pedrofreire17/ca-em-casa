@@ -1,0 +1,45 @@
+from playwright.sync_api import sync_playwright
+U='http://localhost:8765/index.html'
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'))
+    for w,h,pre in [(390,844,'v_m'),(1440,900,'v_d')]:
+        pg=b.new_page(viewport={'width':w,'height':h})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+        # restaurante em Mais
+        pg.click('[data-tab=mais]'); pg.click('#novo-rest'); pg.wait_for_timeout(150)
+        pg.fill('#re-nome','Churrasqueira Central'); pg.fill('#re-tel','21 123 4567'); pg.fill('#re-pedido','1 frango e batatas'); pg.select_option('#re-app','glovo'); pg.fill('#re-custo','18')
+        pg.click('#f-rest .btn.pri'); pg.wait_for_timeout(200)
+        print('rest em Mais:', pg.locator('[data-ed-rest]').count())
+        pg.click('[data-tab=inicio]'); pg.click('#p1-seguir'); pg.click('#p2-nada'); pg.wait_for_timeout(300)
+        pg.locator('.ref-img').nth(0).click(); pg.wait_for_timeout(200)
+        pg.click('dialog [data-r-estado=takeaway]'); pg.wait_for_timeout(150)
+        pg.locator('dialog [data-r-rest]').first.click(); pg.wait_for_timeout(150)
+        print('ligar:', pg.locator('dialog a[href^="tel:"]').get_attribute('href'), '| app:', pg.locator('dialog a[href*="glovo"]').count())
+        pg.screenshot(path=pre+'1_takeaway.png')
+        pg.click('dialog [data-acao=fechar]'); pg.wait_for_timeout(200)
+        print('linha:', pg.locator('.ref-txt b').first.inner_text())
+        pg.click('#p3-seguir'); pg.locator('[data-loja]').first.click(); pg.wait_for_timeout(300)
+        print('resumo:', pg.locator('.resumo-lista').inner_text().replace('\n',' | '))
+        pg.click('#p5-fim'); pg.wait_for_timeout(300)
+        print('hero:', pg.locator('.hero .txt').inner_text().replace('\n',' | ')[:150])
+        pg.screenshot(path=pre+'2_hero.png')
+        # voz (texto)
+        def voz(t):
+            if not pg.evaluate("document.getElementById('folha').open"): pg.click('#mic'); pg.wait_for_timeout(150)
+            pg.fill('#voz-txt', t); pg.click('#f-voz .btn.pri'); pg.wait_for_timeout(250)
+            r = pg.locator('.voz-resp').inner_text() if pg.locator('.voz-resp').count() else ('TOAST: '+pg.locator('.toast').inner_text().replace('\n',' '))
+            return r
+        print('V1', voz('O que é o jantar de amanhã?'))
+        print('V2', voz('Amanhã vem a Filipa jantar'))
+        print('V3', voz('Sopa ao jantar de amanhã'))
+        print('V4', voz('Acrescenta leite e detergente'))
+        print('V5', voz('a Xana não vem amanhã ao jantar'))
+        print('V6', voz('blá blá'))
+        pg.screenshot(path=pre+'3_voz.png')
+        print('V7', voz('troca o almoço de domingo'))
+        print('folha troca aberta:', pg.locator('dialog [data-escolher]').count())
+        print('hscroll', pg.evaluate('document.documentElement.scrollWidth'), w)
+    print('ERRORS', errs)

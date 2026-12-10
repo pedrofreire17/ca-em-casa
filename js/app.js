@@ -102,6 +102,13 @@
   }
   const avatares = (ids, max = 4) => `<span class="avs">${ids.slice(0, max).map(id => avatar(id)).join('')}${ids.length > max ? `<span class="av mais">+${ids.length - max}</span>` : ''}</span>`;
   const chave = (d, t) => `${d}|${t}`;
+  const APPS_ENTREGA = { glovo: ['Glovo', 'https://glovoapp.com/pt/pt/'], uber: ['Uber Eats', 'https://www.ubereats.com/pt'], bolt: ['Bolt Food', 'https://food.bolt.eu/pt-PT/'] };
+  const restPorId = id => Store.get().restaurantes.find(r => r.id === id);
+  // Botões para encomendar: ligar e abrir a app de entregas (não há encomenda dentro da app: estas apps não deixam).
+  function botoesEncomenda(rest) {
+    if (!rest) return '';
+    return `${rest.telefone ? `<a class="btn pri" href="tel:${esc(rest.telefone.replace(/[^+\d]/g, ''))}">📞 Ligar</a>` : ''}${rest.app && APPS_ENTREGA[rest.app] ? `<a class="btn" target="_blank" rel="noopener" href="${APPS_ENTREGA[rest.app][1]}">Abrir ${APPS_ENTREGA[rest.app][0]}</a>` : ''}`;
+  }
   const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const ACOES = { pessoas: 'Vêm também…', sopa: 'Há sopa', nao: 'Não planear', peixe: 'É peixe', carne: 'É carne', vegetariano: 'É vegetariano', takeaway: 'É take away', prato: 'Prato fixo…' };
   function textoRotina(r) {
@@ -284,7 +291,8 @@
     const p = pratoPorId(r.pratoId), plano = Store.get().plano;
     const u = p ? Plano.usa(p, plano.itens || []) : [];
     const mae = r.estado === 'restos' && r.deId && plano.refeicoes.find(x => x.id === r.deId);
-    const estado = mae ? `Restos: ${p?.nome || ''}` : r.estado !== 'cozinhar' ? ESTADOS[r.estado] : '';
+    const rest = r.estado === 'takeaway' && restPorId(r.restauranteId);
+    const estado = mae ? `Restos: ${p?.nome || ''}` : rest ? `Take away: ${rest.nome}` : r.estado !== 'cozinhar' ? ESTADOS[r.estado] : '';
     const filhas = plano.refeicoes.filter(x => x.estado === 'restos' && x.deId === r.id);
     return `<li class="ref ${r.feito ? 'feita' : ''}">
       <button class="ref-img" data-ref="${r.id}" aria-label="Abrir ${esc(NOME_REF[r.tipo])}">${r.estado === 'cozinhar' && p ? arte(p) : `<span class="ref-ic">${r.estado === 'takeaway' ? '🥡' : r.estado === 'fora' ? '🍽' : '♻'}</span>`}</button>
@@ -339,7 +347,7 @@
     const pct = itens.length ? Math.round(feitos / itens.length * 100) : 0;
     return `<div class="pag" style="gap:16px">${comPassos ? cabPassos(5) : '<div class="cab"><h1 class="t">Compras</h1></div>'}
       <section class="resumo-lista"><div class="anel" style="--p:${pct}"><span>${feitos}/${itens.length}</span></div>
-        <div><span class="over">${esc(loja ? loja.nome : 'Sem loja escolhida')}</span><div class="t" style="font-size:calc(28px * var(--esc))">Cerca de ${eur(custo)}</div><span class="mute">Preços médios aproximados</span></div></section>
+        <div><span class="over">${esc(loja ? loja.nome : 'Sem loja escolhida')}</span><div class="t" style="font-size:calc(28px * var(--esc))">Cerca de ${eur(custo)}</div><span class="mute">Preços médios aproximados</span>${(() => { const ta = plano.refeicoes.filter(r => r.estado === 'takeaway').reduce((t, r) => t + (+restPorId(r.restauranteId)?.custo || 0), 0); return ta ? `<br><span class="mute">Mais ${eur(ta)} em take away</span>` : ''; })()}</div></section>
       <div class="acoes" style="margin:0 16px">
         <a class="btn" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(Plano.textoWhatsApp(itens, loja?.nome, plano.marcados))}">Enviar por WhatsApp</a>
         ${loja ? `<a class="btn" href="${loja.site}" target="_blank" rel="noopener">Promoções ${esc(loja.nome)}</a>` : ''}
@@ -374,9 +382,10 @@
       <div class="topo-ini"><span class="t" style="font-size:calc(24px * var(--esc))">Cá em casa</span><span class="pill">${esc(new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'short' }))}</span></div>
       ${prox ? `<section class="hero${prox.estado === 'cozinhar' ? '' : ' hero-sem'}">${prox.estado === 'cozinhar' && p ? arte(p) : ''}
         <div class="txt"><span class="over">${esc(quando)} · ${esc(nomesPessoas(prox.pessoas))}</span>
-          <h1 class="t">${esc(prox.estado === 'cozinhar' ? p?.nome : ESTADOS[prox.estado])}</h1>
+          <h1 class="t">${prox.estado === 'takeaway' ? '🥡 ' : ''}${esc(prox.estado === 'cozinhar' ? p?.nome : ESTADOS[prox.estado])}</h1>
           ${prox.estado === 'cozinhar' && prox.sopaId ? `<span style="font-weight:800">🥣 Com ${esc((pratoPorId(prox.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
           ${p && prox.estado === 'cozinhar' ? `<span class="mute" style="font-weight:700">${p.tempo ? `${p.tempo} min` : ''}${p.marmita ? ' · Dá para marmitas' : ''}</span>` : ''}
+          ${prox.estado === 'takeaway' ? (() => { const rest = restPorId(prox.restauranteId); return rest ? `<span style="font-weight:800">${esc(rest.nome)}${rest.pedido ? ` · ${esc(rest.pedido)}` : ''}</span><div class="acoes">${botoesEncomenda(rest)}</div>` : `<button class="btn" data-ref="${prox.id}">Escolher o restaurante</button>`; })() : ''}
           <div class="acoes" style="margin-top:4px"><button class="btn claro" data-feito="${prox.id}">✓ Já está feito</button>${p && prox.estado === 'cozinhar' ? `<button class="btn vidro" data-ver="${esc(p.id)}">Ver prato</button>` : ''}<button class="btn vidro" data-trocar="${prox.id}">Trocar</button></div></div></section>`
         : `<div class="cab"><h1 class="t">Semana terminada</h1></div><div class="bloco"><p>Todas as refeições planeadas estão feitas. Bom proveito!</p></div>`}
       ${lemb.map(l => `<div class="aviso">⏰ ${esc(l.texto)}</div>`).join('')}
@@ -410,6 +419,12 @@
           <div class="etq-sel">${depois.length ? depois.map(x => `<button class="chip grande" data-r-dobrar="${x.id}" aria-pressed="${x.estado === 'restos' && x.deId === r.id}">${esc(Plano.nomeDia(x.data))} · ${NOME_REF[x.tipo]}</button>`).join('') : '<span class="mute">Não há refeições nos 3 dias seguintes.</span>'}</div>
           <h3 class="t">Marmitas</h3>
           <div class="passo"><span>Doses a mais para levar</span><div><button data-r-marm="-1" aria-label="Menos uma marmita">−</button><output>${+r.marmitas || 0}</output><button data-r-marm="1" aria-label="Mais uma marmita">+</button></div></div>`; })() : ''}
+        ${r.estado === 'takeaway' ? (() => {
+          const rs = Store.get().restaurantes, rest = restPorId(r.restauranteId);
+          return `<h3 class="t">De onde?</h3>
+          ${rs.length ? `<div class="etq-sel">${rs.map(x => `<button class="chip grande" data-r-rest="${esc(x.id)}" aria-pressed="${r.restauranteId === x.id}">${esc(x.nome)}</button>`).join('')}</div>` : '<p class="mute" style="margin:0">Ainda não há restaurantes. Juntem os preferidos em Mais, Take away.</p>'}
+          ${rest ? `${rest.pedido ? `<p style="margin:0"><b>Pedido habitual:</b> ${esc(rest.pedido)}</p>` : ''}<div class="acoes">${botoesEncomenda(rest)}</div>` : ''}
+          <button class="btn" data-acao="novo-rest">+ Novo restaurante</button>`; })() : ''}
         <h3 class="t">Esta refeição é</h3>
         <div class="etq-sel">${Object.entries(ESTADOS).map(([k, t]) => `<button class="chip grande" data-r-estado="${k}" aria-pressed="${r.estado === k}">${t}</button>`).join('')}</div>
         <div class="acoes"><button class="btn" data-acao="trocar">Trocar prato</button><button class="btn ${r.feito ? '' : 'pri'}" data-acao="feito">${r.feito ? 'Desmarcar feito' : '✓ Já está feito'}</button></div>
@@ -421,6 +436,8 @@
       if (t.dataset.acao === 'fechar') folha.close();
       else if (t.dataset.acao === 'trocar') trocarRefeicao(id);
       else if (t.dataset.acao === 'trocar-sopa') trocarRefeicao(id, 'sopa');
+      else if (t.dataset.rRest) { Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === id); x.restauranteId = x.restauranteId === t.dataset.rRest ? null : t.dataset.rRest; }); abrirRefeicao(id); }
+      else if (t.dataset.acao === 'novo-rest') editarRestaurante(null, id);
       else if (t.dataset.rDobrar) {
         Store.mudarPlano(pl => { const alvo = pl.refeicoes.find(y => y.id === t.dataset.rDobrar), src = pl.refeicoes.find(y => y.id === id);
           if (alvo.estado === 'restos' && alvo.deId === id) { alvo.estado = 'cozinhar'; delete alvo.deId; }
@@ -436,6 +453,29 @@
     folha.onsubmit = null;
     abrirFolha();
     folha.scrollTop = 0;
+  }
+  function editarRestaurante(rid, refeicaoId) {
+    const r = restPorId(rid) || { nome: '', telefone: '', pedido: '', app: '', custo: '' };
+    folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-rest"><div class="corpo">
+      <h2 class="t">${rid ? 'Editar restaurante' : 'Novo restaurante'}</h2>
+      <label class="campo">Nome<input id="re-nome" required value="${esc(r.nome)}" placeholder="Ex.: Churrasqueira do bairro"></label>
+      <label class="campo">Telefone<input id="re-tel" type="tel" inputmode="tel" value="${esc(r.telefone)}" placeholder="Ex.: 21 123 4567"></label>
+      <label class="campo">Pedido habitual<input id="re-pedido" value="${esc(r.pedido)}" placeholder="Ex.: 1 frango piri-piri e batatas"></label>
+      <div class="duas"><label class="campo">App de entregas<select id="re-app"><option value="">Nenhuma</option>${Object.entries(APPS_ENTREGA).map(([k, [n]]) => `<option value="${k}" ${r.app === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="campo">Custo habitual (€)<input id="re-custo" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(r.custo)}"></label></div>
+      <div class="acoes">${rid ? '<button type="button" class="btn perigo" data-acao="apagar">Apagar</button>' : ''}<button type="button" class="btn" data-acao="fechar">Cancelar</button><button class="btn pri">Guardar</button></div>
+    </div></form>`;
+    folha.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.acao === 'fechar') folha.close(); else if (b.dataset.acao === 'apagar') { Store.apagarRestaurante(rid); folha.close(); toast('Restaurante apagado'); } };
+    folha.onsubmit = e => {
+      e.preventDefault();
+      const novo = { ...r, nome: $('#re-nome').value.trim(), telefone: $('#re-tel').value.trim(), pedido: $('#re-pedido').value.trim(), app: $('#re-app').value, custo: $('#re-custo').value };
+      if (!novo.nome) return;
+      Store.guardarRestaurante(novo);
+      if (refeicaoId) { const nr = Store.get().restaurantes[Store.get().restaurantes.length - 1]; Store.mudarPlanoNav(pl => { const x = pl.refeicoes.find(y => y.id === refeicaoId); if (x && !rid) x.restauranteId = nr.id; }); abrirRefeicao(refeicaoId); }
+      else folha.close();
+      toast('Restaurante guardado');
+    };
+    abrirFolha();
   }
   function editarPreferido(nome) {
     const { plano, preferidos } = Store.get();
@@ -477,6 +517,115 @@
       Store.guardarRotina({ dia: nr.dia, refeicao: nr.refeicao, acao: nr.acao, ...(nr.acao === 'pessoas' ? { pessoas: nr.pessoas } : {}), ...(nr.acao === 'prato' ? { pratoId: nr.pratoId } : {}) });
       if (rascunho && passoAtual != null && passoAtual <= 2) aplicarRotinas(rascunho.slots);
       folha.close(); toast(rascunho && passoAtual <= 2 ? 'Rotina guardada e aplicada a este plano.' : 'Rotina guardada. Vale a partir do próximo plano.');
+    };
+    abrirFolha();
+  }
+
+  /* ---------- Voz: fala ou escrita, com comandos simples já a funcionar ----------
+     Na fase 5 os pedidos que estas regras não percebem passam para o assistente (Claude). */
+  const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const DIAS_VOZ = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
+  function diaDoTexto(t) {
+    const hoje = new Date(), d = n => Plano.iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n));
+    if (/depois de amanha/.test(t)) return d(2);
+    if (/amanha/.test(t)) return d(1);
+    if (/hoje|logo|esta noite/.test(t)) return d(0);
+    for (const [k, v] of Object.entries(DIAS_VOZ)) if (new RegExp(`\\b${k}`).test(t)) { for (let i = 0; i < 7; i++) if (new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i).getDay() === v) return d(i); }
+    return null;
+  }
+  function refeicaoDoTexto(t, plano) {
+    const data = diaDoTexto(t), tipo = /almoc/.test(t) ? 'almoco' : /jant/.test(t) ? 'jantar' : null;
+    const hojeIso = Plano.iso(new Date()), agora = new Date().getHours();
+    let cands = plano.refeicoes.filter(r => (!data || r.data === data) && (!tipo || r.tipo === tipo));
+    if (!data) cands = cands.filter(r => r.data > hojeIso || (r.data === hojeIso && (r.tipo === 'jantar' || agora < 16)));
+    return cands[0] || null;
+  }
+  const quandoTxt = r => `${r.data === Plano.iso(new Date()) ? 'hoje' : Plano.nomeDia(r.data, true).toLowerCase()} ao ${NOME_REF[r.tipo].toLowerCase()}`;
+  function interpretar(original) {
+    const t = norm(original).replace(/[.!?]/g, ' ').replace(/\s+/g, ' ').trim();
+    const { plano, pessoas } = Store.get();
+    if (!t) return { msg: 'Não ouvi nada. Tente outra vez.' };
+    // Lista de compras
+    let m = t.match(/^(?:acrescenta|acrescentar|junta|juntar|poe|por|adiciona|adicionar|comprar|falta|faltam)\s+(?:a |o |os |as )?(.+?)(?:\s+(?:a|na|para a) lista)?$/);
+    if (m) {
+      if (!plano) return { msg: 'Ainda não há plano nem lista. Comece por planear.' };
+      const coisas = m[1].split(/,| e /).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1));
+      Store.mudarPlano(pl => { pl.extras = [...(pl.extras || []), ...coisas]; });
+      return { msg: `Juntei à lista: ${coisas.join(', ')}.` };
+    }
+    if (!plano) return { msg: 'Ainda não há plano. Comece por "Quem come" no Início.' };
+    const r = refeicaoDoTexto(t, plano);
+    // O que há para comer
+    if (/(o que|que) (e|ha|vamos comer|temos)|qual e o (almoco|jantar)/.test(t)) {
+      if (!r) return { msg: 'Não encontrei essa refeição no plano.' };
+      const p = pratoPorId(r.pratoId), sopa = r.sopaId && pratoPorId(r.sopaId);
+      return { msg: `${quandoTxt(r)[0].toUpperCase() + quandoTxt(r).slice(1)}: ${r.estado === 'cozinhar' ? p?.nome : ESTADOS[r.estado]}${sopa ? `, com ${sopa.nome.toLowerCase()}` : ''}. Comem ${nomesPessoas(r.pessoas)}.` };
+    }
+    // Já está feito
+    if (/ja (esta|estao) feit|ja comemos|ja fizemos|marca(r)? como feit/.test(t)) {
+      if (!r) return { msg: 'Não encontrei essa refeição.' };
+      if (!r.feito) marcarFeito(r.id);
+      return { msg: `Marquei ${quandoTxt(r)} como feito. Bom proveito!` };
+    }
+    // Pessoas: "amanhã vem a Filipa jantar", "a Xana não vem no domingo"
+    const nomes = pessoas.filter(p => new RegExp(`\\b${norm(p.nome)}\\b`).test(t) || (p.id === 'pai' && /\bpai\b/.test(t)) || (p.id === 'mae' && /\bmae\b/.test(t)));
+    if (nomes.length && /\b(vem|vêm|veem|vao|vai|come|comem|tambem|janta|almoca|nao vem|nao vao|nao come|nao comem)\b/.test(t)) {
+      if (!r) return { msg: 'Não encontrei essa refeição no plano. Diga o dia e se é almoço ou jantar.' };
+      const tirar = /\bnao\b/.test(t);
+      Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === r.id); const ids = nomes.map(p => p.id); x.pessoas = tirar ? x.pessoas.filter(i => !ids.includes(i)) : [...new Set([...x.pessoas, ...ids])]; });
+      return { msg: `${tirar ? 'Tirei' : 'Juntei'} ${nomes.map(p => p.nome).join(' e ')} ${tirar ? 'de' : 'a'} ${quandoTxt(r)}. A lista de compras já foi ajustada.` };
+    }
+    // Sopa
+    if (/\bsopa\b/.test(t)) {
+      if (!r) return { msg: 'Não encontrei essa refeição.' };
+      const quer = !/\bsem sopa\b|\bnao\b/.test(t);
+      Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === r.id); Plano.porSopa(Store.get().pratos, pl, x, quer); });
+      const x = Store.get().plano.refeicoes.find(y => y.id === r.id);
+      return { msg: quer ? `Pus ${(pratoPorId(x.sopaId)?.nome || 'sopa').toLowerCase()} ${quandoTxt(r)}.` : `Tirei a sopa ${quandoTxt(r)}.` };
+    }
+    // Take away
+    if (/take ?away|encomendar|pedir comida|comida de fora/.test(t)) {
+      if (!r) return { msg: 'Não encontrei essa refeição.' };
+      Store.mudarPlano(pl => { pl.refeicoes.find(y => y.id === r.id).estado = 'takeaway'; });
+      return { msg: `Marquei ${quandoTxt(r)} como take away.`, depois: () => abrirRefeicao(r.id) };
+    }
+    // Trocar
+    if (/troca|trocar|mudar|outro prato|outra coisa|nao me apetece|nao apetece/.test(t)) {
+      if (!r) return { msg: 'Não encontrei essa refeição.' };
+      return { msg: `Aqui estão 3 ideias para ${quandoTxt(r)}.`, depois: () => trocarRefeicao(r.id) };
+    }
+    return { msg: 'Ainda não percebi esse pedido. Experimente um dos exemplos. Quando a voz inteligente estiver ligada, vai perceber muito mais.' };
+  }
+  function abrirVoz(resposta = '') {
+    const exemplos = ['O que é o jantar de hoje?', 'Amanhã vem a Filipa jantar', 'Troca o almoço de sexta', 'Sopa ao jantar de amanhã', 'Acrescenta leite e fruta', 'Já está feito'];
+    folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-voz"><div class="corpo">
+      <h2 class="t">Peça à app</h2>
+      ${Reconhecer ? `<button type="button" class="voz-mic" id="voz-ouvir" aria-label="Tocar e falar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></button>
+        <p class="mute" id="voz-estado" style="margin:0;text-align:center">Toque no microfone e fale</p>` : '<p class="mute" style="margin:0">Este navegador não deixa falar com a app. Escreva o pedido, ou use o microfone do teclado.</p>'}
+      ${resposta ? `<div class="voz-resp" role="status">${esc(resposta)}</div>` : ''}
+      <label class="campo">Ou escreva<input id="voz-txt" placeholder="Ex.: amanhã vem a Xana jantar" autocomplete="off"></label>
+      <button class="btn pri">Fazer</button>
+      <h3 class="t">Exemplos</h3>
+      <div class="etq-sel">${exemplos.map(x => `<button type="button" class="chip" data-voz-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <button type="button" class="btn full" data-acao="fechar">Fechar</button>
+    </div></form>`;
+    const executar = texto => {
+      const out = interpretar(texto);
+      if (out.depois) { out.depois(); toast(out.msg); } else abrirVoz(`«${texto}» · ${out.msg}`);
+    };
+    folha.onsubmit = e => { e.preventDefault(); const v = $('#voz-txt').value.trim(); if (v) executar(v); };
+    folha.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.acao === 'fechar') folha.close();
+      else if (b.dataset.vozEx) executar(b.dataset.vozEx);
+      else if (b.id === 'voz-ouvir') {
+        const rec = new Reconhecer(); rec.lang = 'pt-PT'; rec.interimResults = true;
+        b.classList.add('a-ouvir'); $('#voz-estado').textContent = 'A ouvir…';
+        rec.onresult = ev => { const r = ev.results[ev.results.length - 1]; $('#voz-txt').value = r[0].transcript; if (r.isFinal) executar(r[0].transcript); };
+        rec.onerror = ev => { b.classList.remove('a-ouvir'); $('#voz-estado').textContent = ev.error === 'not-allowed' ? 'Sem autorização para o microfone. Pode escrever o pedido.' : 'Não ouvi bem. Toque outra vez.'; };
+        rec.onend = () => b.classList.remove('a-ouvir');
+        rec.start();
+      }
     };
     abrirFolha();
   }
@@ -749,6 +898,11 @@
       ${Store.get().rotinas.length ? `<div class="linhas">${Store.get().rotinas.map(ro => `<div class="linha"><span>${esc(textoRotina(ro))}</span><button class="btn perigo" style="min-height:44px" data-rm-rotina="${esc(ro.id)}">Apagar</button></div>`).join('')}</div>` : ''}
       <div style="margin:0 16px"><button class="btn pri full" id="nova-rotina">+ Nova rotina</button></div>
 
+      <h2 class="sub t" id="takeaway">Take away</h2>
+      <p class="mute" style="margin:0 16px">Os restaurantes de costume, com o telefone e o pedido habitual. Numa refeição marcada como take away aparecem os botões para ligar ou abrir a app de entregas.</p>
+      ${Store.get().restaurantes.length ? `<div class="linhas">${Store.get().restaurantes.map(x => `<div class="linha"><span><span class="nome">${esc(x.nome)}</span><br><span class="mute">${esc([x.pedido, x.custo ? eur(+x.custo) : ''].filter(Boolean).join(' · '))}</span></span><button class="btn" style="min-height:44px" data-ed-rest="${esc(x.id)}">Editar</button></div>`).join('')}</div>` : ''}
+      <div style="margin:0 16px"><button class="btn full" id="novo-rest">+ Novo restaurante</button></div>
+
       <h2 class="sub t" id="definicoes">Ver e ouvir</h2>
       <div class="tamanhos" role="group" aria-label="Tamanho da letra">${tam.map(([k, t, px]) => `<button data-letra="${k}" aria-pressed="${d.letra === k}"><span style="font-size:${px}px">Aa</span><small>${t}</small></button>`).join('')}</div>
       <div class="linhas">${tog('botoes', 'Botões maiores')}${tog('contraste', 'Alto contraste')}${tog('escuro', 'Modo escuro')}</div>
@@ -779,6 +933,8 @@
     else if (t.dataset.rmPessoa) Store.apagarPessoa(t.dataset.rmPessoa);
     else if (t.dataset.rmRotina) Store.apagarRotina(t.dataset.rmRotina);
     else if (t.id === 'nova-rotina') novaRotina();
+    else if (t.id === 'novo-rest') editarRestaurante(null);
+    else if (t.dataset.edRest) editarRestaurante(t.dataset.edRest);
     else if (t.dataset.letra) Store.definir('letra', t.dataset.letra);
   });
   ecra.addEventListener('change', e => {
@@ -793,13 +949,13 @@
   document.querySelector('.menu').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'mic') toast('A voz chega na fase 5. Por agora usem os botões.');
+    if (b.id === 'mic') abrirVoz();
     else if (b.dataset.tab) mudarTab(b.dataset.tab);
   });
   folha.addEventListener('close', () => {
     if (folha.dataset.porVoltar) delete folha.dataset.porVoltar;
     else if (history.state && history.state.folha) { ignorarPop = true; history.back(); }
-    folha.onchange = null; folha.onsubmit = null; if (tab === 'inicio' && passoAtual === 1) passo1(); else if (tab !== 'mais') render(); });
+    folha.onchange = null; folha.onsubmit = null; if (tab === 'inicio' && passoAtual === 1) passo1(); else render(); });
 
   // Re-render do ecrã quando os dados mudam, sem fechar uma folha aberta.
   Store.onChange((s, tipo) => {

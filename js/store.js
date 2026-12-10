@@ -23,6 +23,7 @@
     if (!s.rotinas) s.rotinas = [];
     if (!s.historico) s.historico = [];
     if (!s.preferidos) s.preferidos = {};
+    if (!s.restaurantes) s.restaurantes = [];
     // Nomes verdadeiros dos pais (antes apareciam como Pai e Mãe).
     for (const x of s.pessoas || []) { if (x.id === 'pai' && x.nome === 'Pai') x.nome = 'Dino'; if (x.id === 'mae' && x.nome === 'Mãe') x.nome = 'Fátima'; }
     if (!s.definicoes) s.definicoes = { letra: 'grande', contraste: false, claro: false, botoes: true };
@@ -108,6 +109,10 @@
       if (texto) m[nome] = texto; else delete m[nome];
       save();
     },
+
+    // Take away: restaurantes favoritos
+    guardarRestaurante(r) { const i = state.restaurantes.findIndex(x => x.id === r.id); if (i >= 0) state.restaurantes[i] = r; else state.restaurantes.push({ ...r, id: uid() }); save(); },
+    apagarRestaurante(id) { state.restaurantes = state.restaurantes.filter(r => r.id !== id); save(); },
 
     // Opiniões para o Pedro
     darOpiniao(texto, quem) { state.opinioes.unshift({ id: uid(), texto, quem, quando: new Date().toISOString(), estado: 'nova' }); save(); },

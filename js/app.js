@@ -112,7 +112,7 @@
   const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const ACOES = { pessoas: 'Vêm também…', sopa: 'Há sopa', nao: 'Não planear', peixe: 'É peixe', carne: 'É carne', vegetariano: 'É vegetariano', takeaway: 'É take away', prato: 'Prato fixo…' };
   function textoRotina(r) {
-    const quando = r.dia === 'todos' ? 'Todos os dias' : `${DIAS_SEM[+r.dia]}${['0', '6'].includes(String(r.dia)) ? '' : '-feira'}`;
+    const quando = r.dia === 'todos' ? 'Todos os dias' : r.dia === 'fds' ? 'Ao fim de semana' : r.dia === 'uteis' ? 'Nos dias úteis' : `${DIAS_SEM[+r.dia]}${['0', '6'].includes(String(r.dia)) ? '' : '-feira'}`;
     const ref = r.refeicao === 'ambas' ? 'ao almoço e ao jantar' : r.refeicao === 'almoco' ? 'ao almoço' : 'ao jantar';
     const o = r.acao === 'pessoas' ? `vêm ${nomesPessoas(r.pessoas || []) || 'ninguém'}` : r.acao === 'prato' ? (pratoPorId(r.pratoId)?.nome || 'prato apagado') : ACOES[r.acao].toLowerCase();
     return `${quando} ${ref}: ${o}`;
@@ -120,9 +120,9 @@
   function novoRascunho() {
     const base = Store.get().pessoas.filter(p => p.porDefeito).map(p => p.id);
     const slots = {};
-    for (const d of Plano.proximosDias(7)) for (const t of ['almoco', 'jantar']) slots[chave(d, t)] = { ativo: true, pessoas: [...base], sopa: false };
+    for (const d of Plano.proximosDias(14)) for (const t of ['almoco', 'jantar']) slots[chave(d, t)] = { ativo: true, pessoas: [...base], sopa: false };
     aplicarRotinas(slots);
-    return { slots, terEmConta: '' };
+    return { slots, dias: Plano.proximosDias(7), terEmConta: '' };
   }
   // Rotinas de pessoas, sopa e "não planear" entram logo no passo 1 (também quando se cria uma rotina a meio).
   function aplicarRotinas(slots) {
@@ -140,6 +140,8 @@
     const r = novoRascunho();
     for (const k in r.slots) r.slots[k].ativo = false;
     for (const x of pl.refeicoes) r.slots[chave(x.data, x.tipo)] = { ativo: true, pessoas: [...x.pessoas], sopa: !!(x.querSopa || x.sopaId) };
+    const datas = [...new Set(pl.refeicoes.map(x => x.data))].filter(d => r.slots[chave(d, 'almoco')]);
+    if (datas.length) r.dias = Plano.proximosDias(14).filter(d => datas.includes(d));
     r.terEmConta = pl.terEmConta || '';
     return r;
   }
@@ -173,7 +175,7 @@
     render(); window.scrollTo(0, 0);
   });
   function irPara(n) {
-    passoAtual = n;
+    passoAtual = n; pintar = null;
     if (n >= 3) Store.mudarPlanoNav(p => { if (p.passo !== 'feito') p.passo = n; });
     tab = 'inicio';
     document.querySelectorAll('.menu button[data-tab]').forEach(b => b.dataset.tab === 'inicio' ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -183,24 +185,65 @@
   }
 
   // Passo 1: quem come em cada refeição
+  // Texto curto de quem come: "Os de sempre", "Os de sempre + Avô Neca", "Sem Fátima"...
+  function resumoQuem(ids) {
+    const ps = Store.get().pessoas, base = ps.filter(p => p.porDefeito).map(p => p.id);
+    const nome = id => ps.find(p => p.id === id)?.nome || '';
+    if (!ids.length) return '<span class="gs-ninguem">Ninguém</span>';
+    const extra = ids.filter(id => !base.includes(id)), falta = base.filter(id => !ids.includes(id));
+    if (falta.length >= base.length || falta.length > 1 && extra.length) return `<span class="gs-nomes">${esc(ids.map(nome).join(', '))}</span>`;
+    let t = falta.length ? `<span class="gs-base">Sem ${esc(falta.map(nome).join(', '))}</span>` : `<span class="gs-base">Os de sempre</span>`;
+    if (extra.length) t += `<span class="gs-extra">+ ${esc(extra.map(nome).join(', '))}</span>`;
+    return t;
+  }
+  let pintar = null; // pessoa escolhida para marcar refeição a refeição
+  const slotsEscolhidos = r => Object.entries(r.slots).filter(([k]) => r.dias.includes(k.split('|')[0]));
+  // Que dias planear: atalhos e uma fita com os próximos 14 dias.
+  function htmlDias(r) {
+    const todos = Plano.proximosDias(14), hoje = todos[0];
+    const fds = todos.filter(d => [0, 6].includes(new Date(d + 'T12:00').getDay())).slice(0, 2);
+    const igual = a => a.length === r.dias.length && a.every(d => r.dias.includes(d));
+    const at = [['hoje', 'Só hoje', [hoje]], ['3', '3 dias', todos.slice(0, 3)], ['fds', 'Fim de semana', fds], ['7', 'Uma semana', todos.slice(0, 7)], ['14', 'Duas semanas', todos]];
+    return `<section class="bloco"><h2 class="t">Que dias?</h2>
+      <div class="etq-sel">${at.map(([k, t, ds]) => `<button class="chip grande" data-p1-dias="${k}" aria-pressed="${igual(ds)}">${t}</button>`).join('')}</div>
+      <div class="fita" role="group" aria-label="Escolher os dias">${todos.map((d, i) => { const [dn, num] = Plano.nomeDia(d).split(' '); return `<button class="fita-d" data-p1-dia="${d}" aria-pressed="${r.dias.includes(d)}"><small>${i === 0 ? 'Hoje' : esc(dn)}</small><b>${num}</b></button>`; }).join('')}</div>
+      <p class="mute" style="margin:0">${r.dias.length} ${r.dias.length === 1 ? 'dia escolhido' : 'dias escolhidos'}. Toque num dia para o juntar ou tirar.</p></section>`;
+  }
   function passo1() {
-    const r = rascunho, dias = Plano.proximosDias(7);
-    const base = Store.get().pessoas.filter(p => p.porDefeito).map(p => p.nome);
-    const ativos = Object.values(r.slots).filter(s => s.ativo && s.pessoas.length).length;
+    const r = rascunho;
+    const { pessoas } = Store.get();
+    const base = pessoas.filter(p => p.porDefeito);
+    const dias = r.dias;
+    const ativos = slotsEscolhidos(r).filter(([, s]) => s.ativo && s.pessoas.length).length;
+    const pp = pintar && pessoas.find(p => p.id === pintar);
+    if (pintar && !pp) pintar = null;
+    const nVezes = id => slotsEscolhidos(r).filter(([, s]) => s.ativo && s.pessoas.includes(id)).length;
     ecra.innerHTML = `<div class="pag" style="gap:16px">${cabPassos(1)}
-      <section class="bloco"><h2 class="t">Quem come em cada refeição?</h2>
-        <p class="mute">Por defeito: ${esc(base.join(' e ') || 'ninguém')}. Toque numa refeição para escolher quem come, pôr sopa, ou deixá-la de fora.</p>
-        <div class="etq-sel"><button class="chip" data-p1-atalho="tudo">Todas as refeições</button><button class="chip" data-p1-atalho="jantares">Só jantares</button><button class="chip" data-p1-atalho="uma">Só o jantar de hoje</button></div>
-        ${Store.get().rotinas.length ? `<p class="mute" style="margin:0">As vossas ${Store.get().rotinas.length} rotinas já estão aplicadas. <button class="lnk" data-tab-ir="mais">Ver rotinas</button></p>` : ''}
-        ${anteriorParaRepetir() ? `<button class="btn" id="p1-repetir">↻ Repetir os pratos do plano anterior</button>` : ''}
-        <div class="etq-sel" role="group" aria-label="Sopa"><span class="rot-sopa">🥣 Sopa:</span><button class="chip" data-p1-sopa="todas">Em todas</button><button class="chip" data-p1-sopa="jantares">Aos jantares</button><button class="chip" data-p1-sopa="almocos">Aos almoços</button><button class="chip" data-p1-sopa="nenhuma">Sem sopa</button></div>
+      ${htmlDias(r)}
+      <section class="bloco"><h2 class="t">Quem come?</h2>
+        <p class="mute" style="margin:0">Os de sempre: <b style="color:var(--ink)">${esc(base.map(p => p.nome).join(', ').replace(/, ([^,]*)$/, ' e $1') || 'ninguém')}</b>. Para juntar ou tirar alguém, toque na pessoa e depois nas refeições.</p>
+        <div class="quem-pessoas" role="group" aria-label="Escolher uma pessoa para marcar">${pessoas.map(p => `<button class="qp ${p.porDefeito ? 'sempre' : ''}" data-p1-pintar="${esc(p.id)}" aria-pressed="${pintar === p.id}">${avatar(p.id)}<span class="qp-n">${esc(p.nome)}</span><small>${nVezes(p.id)} ${nVezes(p.id) === 1 ? 'refeição' : 'refeições'}</small></button>`).join('')}</div>
+        ${Store.get().rotinas.length ? `<p class="mute" style="margin:0">${Store.get().rotinas.length === 1 ? 'A vossa rotina já está aplicada' : `As vossas ${Store.get().rotinas.length} rotinas já estão aplicadas`}. <button class="lnk" data-tab-ir="mais">Ver rotinas</button></p>` : ''}
       </section>
-      <div class="grelha-sem" role="table" aria-label="Quem come em cada refeição">
+      ${pp ? `<section class="pintar" aria-live="polite">${avatar(pp.id)}<div><b>A marcar ${esc(pp.nome)}</b><span>Toque nas refeições em que ${esc(pp.nome)} come.</span></div>
+        <div class="pintar-at"><button class="chip" data-p1-todas="todas">Todas</button><button class="chip" data-p1-todas="almocos">Almoços</button><button class="chip" data-p1-todas="jantares">Jantares</button><button class="chip" data-p1-todas="fds">Fim de semana</button><button class="chip" data-p1-todas="nenhuma">Nenhuma</button></div>
+        <button class="btn pri" data-p1-pintar="${esc(pp.id)}">Feito</button></section>` : ''}
+      <div class="grelha-sem ${pp ? 'a-pintar' : ''}" role="table" aria-label="Quem come em cada refeição">
         <div class="gs-cab" role="row"><span role="columnheader"></span><span role="columnheader">Almoço</span><span role="columnheader">Jantar</span></div>
-        ${dias.map((d, i) => { const [dn, num] = Plano.nomeDia(d).split(' '); return `<div class="gs-lin" role="row"><div class="gs-dia" role="rowheader"><small>${i === 0 ? 'Hoje' : esc(dn)}</small><b>${num}</b></div>
-          ${['almoco', 'jantar'].map(t => { const s = r.slots[chave(d, t)]; return `<button class="gs-cel ${s.ativo ? '' : 'off'}" role="cell" data-p1-quem="${chave(d, t)}" aria-label="${esc(Plano.nomeDia(d, true))}, ${NOME_REF[t]}: ${s.ativo ? esc(nomesPessoas(s.pessoas) || 'ninguém') + (s.sopa ? ', com sopa' : '') : 'não planear'}">
-            ${s.ativo ? `${s.pessoas.length ? avatares(s.pessoas) : '<span class="gs-ninguem">Ninguém</span>'}<span class="gs-info">${s.pessoas.length} ${s.pessoas.length === 1 ? 'pessoa' : 'pessoas'}${s.sopa ? ' · 🥣' : ''}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`; }).join('')}</div>`; }).join('')}
+        ${dias.map(d => { const [dn, num] = Plano.nomeDia(d).split(' '); return `<div class="gs-lin" role="row"><div class="gs-dia" role="rowheader"><small>${d === Plano.iso(new Date()) ? 'Hoje' : esc(dn)}</small><b>${num}</b></div>
+          ${['almoco', 'jantar'].map(t => { const k = chave(d, t), s = r.slots[k], tem = pp && s.ativo && s.pessoas.includes(pp.id);
+            const rot = `${esc(Plano.nomeDia(d, true))}, ${NOME_REF[t]}`;
+            return pp
+              ? `<button class="gs-cel pin ${s.ativo ? '' : 'off'}" role="cell" data-p1-marca="${k}" aria-pressed="${!!tem}" aria-label="${rot}: ${esc(pp.nome)} ${tem ? 'come' : 'não come'}">${s.ativo ? `<span class="pin-ic">${tem ? '✓' : '+'}</span><span class="gs-info">${tem ? esc(pp.nome) : 'Tocar para juntar'}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`
+              : `<button class="gs-cel ${s.ativo ? '' : 'off'}" role="cell" data-p1-quem="${k}" aria-label="${rot}: ${s.ativo ? esc(nomesPessoas(s.pessoas) || 'ninguém') + (s.sopa ? ', com sopa' : '') : 'não planear'}">
+            ${s.ativo ? `${s.pessoas.length ? avatares(s.pessoas, 5) : ''}${resumoQuem(s.pessoas)}<span class="gs-info">${s.pessoas.length} ${s.pessoas.length === 1 ? 'pessoa' : 'pessoas'}${s.sopa ? ' · 🥣 sopa' : ''}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`; }).join('')}</div>`; }).join('')}
       </div>
+      <details class="bloco mais-op"><summary class="t">Mais opções: só almoços ou jantares, sopa, repetir</summary>
+        <div class="etq-sel" style="margin-top:10px"><span class="rot-sopa">Refeições:</span><button class="chip" data-p1-atalho="tudo">Almoços e jantares</button><button class="chip" data-p1-atalho="almocos">Só almoços</button><button class="chip" data-p1-atalho="jantares">Só jantares</button></div>
+        <div class="etq-sel" role="group" aria-label="Sopa"><span class="rot-sopa">🥣 Sopa:</span><button class="chip" data-p1-sopa="todas">Em todas</button><button class="chip" data-p1-sopa="jantares">Aos jantares</button><button class="chip" data-p1-sopa="almocos">Aos almoços</button><button class="chip" data-p1-sopa="nenhuma">Sem sopa</button></div>
+        ${anteriorParaRepetir() ? `<button class="btn" id="p1-repetir">↻ Repetir os pratos do plano anterior</button>` : ''}
+        <p class="mute" style="margin:0">Para mudar uma refeição em particular (sopa, não planear), toque nela na grelha.</p>
+      </details>
       <div class="acoes" style="margin:0 16px">${Store.get().plano ? '<button class="btn" id="p1-cancelar">← Voltar ao plano atual</button>' : ''}<button class="btn pri" id="p1-seguir" ${ativos ? '' : 'disabled'}>Continuar com ${ativos} ${ativos === 1 ? 'refeição' : 'refeições'}</button></div>
     </div>`;
   }
@@ -269,7 +312,7 @@
   function fazerPlano(repetir) {
     const { pratos, rotinas, historico } = Store.get();
     const r = rascunho;
-    let slots = Object.entries(r.slots).filter(([, s]) => s.ativo && s.pessoas.length).map(([k, s]) => {
+    let slots = slotsEscolhidos(r).filter(([, s]) => s.ativo && s.pessoas.length).map(([k, s]) => {
       const [data, tipo] = k.split('|'), x = { data, tipo, pessoas: [...s.pessoas], sopa: !!s.sopa };
       for (const ro of Plano.rotinasDe(rotinas, data, tipo)) {
         if (['peixe', 'carne', 'vegetariano'].includes(ro.acao)) x.tipoPrato = ro.acao;
@@ -499,7 +542,7 @@
       folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-rotina"><div class="corpo">
         <h2 class="t">Nova rotina</h2>
         <p class="mute" style="margin:0">Uma regra que se repete todas as semanas. A app aplica-a sozinha a cada plano novo.</p>
-        <div class="duas"><label class="campo">Quando<select id="ro-dia"><option value="todos">Todos os dias</option>${[1, 2, 3, 4, 5, 6, 0].map(d => `<option value="${d}" ${String(nr.dia) === String(d) ? 'selected' : ''}>${DIAS_SEM[d]}</option>`).join('')}</select></label>
+        <div class="duas"><label class="campo">Quando<select id="ro-dia"><option value="todos">Todos os dias</option><option value="uteis" ${nr.dia === 'uteis' ? 'selected' : ''}>Dias úteis</option><option value="fds" ${nr.dia === 'fds' ? 'selected' : ''}>Fim de semana</option>${[1, 2, 3, 4, 5, 6, 0].map(d => `<option value="${d}" ${String(nr.dia) === String(d) ? 'selected' : ''}>${DIAS_SEM[d]}</option>`).join('')}</select></label>
           <label class="campo">Refeição<select id="ro-ref">${[['almoco', 'Almoço'], ['jantar', 'Jantar'], ['ambas', 'As duas']].map(([k, t]) => `<option value="${k}" ${nr.refeicao === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
         <label class="campo">O que acontece<select id="ro-acao">${Object.entries(ACOES).map(([k, t]) => `<option value="${k}" ${nr.acao === k ? 'selected' : ''}>${t.replace('…', '')}</option>`).join('')}</select></label>
         ${nr.acao === 'pessoas' ? `<div class="pessoas-sel">${pessoas.filter(p => !p.porDefeito).map(p => `<button type="button" class="pessoa-b" data-ro-pessoa="${esc(p.id)}" aria-pressed="${nr.pessoas.includes(p.id)}">${avatar(p.id)}<span>${esc(p.nome)}</span></button>`).join('')}</div>` : ''}
@@ -681,9 +724,37 @@
     const r = rascunho;
     const alterna = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
     if (t.dataset.p1Quem) quemCome(t.dataset.p1Quem);
+    else if (t.dataset.p1Dias) {
+      const todos = Plano.proximosDias(14), m = t.dataset.p1Dias;
+      r.dias = m === 'hoje' ? [todos[0]] : m === 'fds' ? todos.filter(d => [0, 6].includes(new Date(d + 'T12:00').getDay())).slice(0, 2) : todos.slice(0, +m);
+      for (const d of r.dias) for (const tp of ['almoco', 'jantar']) { const s = r.slots[chave(d, tp)]; if (s && !s.pessoas.length && !s.ativo) s.ativo = true; }
+      const y = window.scrollY; passo1(); window.scrollTo(0, y);
+    }
+    else if (t.dataset.p1Dia) {
+      const d = t.dataset.p1Dia;
+      r.dias = r.dias.includes(d) ? r.dias.filter(x => x !== d) : Plano.proximosDias(14).filter(x => x === d || r.dias.includes(x));
+      const y = window.scrollY; passo1(); window.scrollTo(0, y);
+    }
+    else if (t.dataset.p1Pintar) { pintar = pintar === t.dataset.p1Pintar ? null : t.dataset.p1Pintar; passo1(); if (pintar) document.querySelector('.pintar')?.scrollIntoView({ block: 'nearest' }); }
+    else if (t.dataset.p1Marca) {
+      const s = r.slots[t.dataset.p1Marca];
+      if (!s.ativo) { s.ativo = true; s.pessoas = []; }
+      s.pessoas = s.pessoas.includes(pintar) ? s.pessoas.filter(x => x !== pintar) : [...s.pessoas, pintar];
+      const y = window.scrollY; passo1(); window.scrollTo(0, y);
+    }
+    else if (t.dataset.p1Todas) {
+      const m = t.dataset.p1Todas;
+      for (const [k, s] of Object.entries(r.slots)) {
+        if (!s.ativo) continue;
+        const [d, tp] = k.split('|'), fds = [0, 6].includes(new Date(d + 'T12:00').getDay());
+        const quer = m === 'todas' || (m === 'almocos' && tp === 'almoco') || (m === 'jantares' && tp === 'jantar') || (m === 'fds' && fds);
+        s.pessoas = quer ? [...new Set([...s.pessoas, pintar])] : s.pessoas.filter(x => x !== pintar);
+      }
+      const y = window.scrollY; passo1(); window.scrollTo(0, y);
+    }
     else if (t.dataset.p1Atalho) {
       const m = t.dataset.p1Atalho, hoje = chave(Plano.iso(new Date()), 'jantar');
-      for (const [k, s] of Object.entries(r.slots)) s.ativo = m === 'tudo' || (m === 'jantares' && k.endsWith('|jantar')) || (m === 'uma' && k === hoje);
+      for (const [k, s] of Object.entries(r.slots)) s.ativo = m === 'tudo' || (m === 'jantares' && k.endsWith('|jantar')) || (m === 'almocos' && k.endsWith('|almoco'));
       passo1();
     }
     else if (t.dataset.p1Sopa) {

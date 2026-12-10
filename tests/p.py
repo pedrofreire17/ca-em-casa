@@ -1,0 +1,53 @@
+from playwright.sync_api import sync_playwright
+import os
+U=os.environ.get('URL','http://localhost:8765/index.html')
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
+    for w,h,pre in [(390,844,'p_m'),(1440,900,'p_d')]:
+        pg=b.new_page(viewport={'width':w,'height':h})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+        lab=lambda: pg.locator('.gs-cel').evaluate_all('e=>e.map(x=>x.getAttribute("aria-label"))')
+        L=lab()
+        print('sab almoco:', [l for l in L if l.startswith('Sábado') and 'Almoço' in l])
+        print('dom jantar:', [l for l in L if l.startswith('Domingo') and 'Jantar' in l])
+        print('celula txt:', pg.locator('.gs-cel').nth(0).inner_text().replace('\n',' | '))
+        pg.screenshot(path=pre+'1.png', full_page=True)
+        # marcar Filipa por pessoa
+        pg.click('[data-p1-pintar=filipa]'); pg.wait_for_timeout(150)
+        pg.screenshot(path=pre+'2_pintar.png')
+        pg.locator('[data-p1-marca]').nth(1).click(); pg.locator('[data-p1-marca]').nth(3).click(); pg.wait_for_timeout(100)
+        print('marcadas:', pg.locator('[data-p1-marca][aria-pressed=true]').count())
+        pg.click('[data-p1-todas=fds]'); pg.wait_for_timeout(100)
+        print('depois fds:', pg.locator('[data-p1-marca][aria-pressed=true]').count())
+        pg.screenshot(path=pre+'3_pintar2.png', full_page=True)
+        pg.locator('.pintar [data-p1-pintar]').click(); pg.wait_for_timeout(150)
+        print('filipa conta:', pg.locator('[data-p1-pintar=filipa] small').inner_text())
+        print('celula com extra:', [t.replace('\n',' | ') for t in pg.locator('.gs-cel').all_inner_texts() if 'Filipa' in t][:2])
+        pg.screenshot(path=pre+'4_grelha.png', full_page=True)
+        pg.click('[data-tab=mais]'); pg.wait_for_timeout(150)
+        print('rotina neca:', [t for t in pg.locator('.linha > span:first-child').all_inner_texts() if 'fim de semana' in t.lower()])
+        print('hscroll', pg.evaluate('document.documentElement.scrollWidth'), w)
+    print('ERRORS', errs)
+# dias
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
+    for w,h,pre in [(390,844,'q_m'),(1440,900,'q_d')]:
+        pg=b.new_page(viewport={'width':w,'height':h})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+        pg.click('[data-p1-dias="3"]'); pg.wait_for_timeout(100)
+        print('3 dias -> linhas:', pg.locator('.gs-lin').count(), pg.locator('#p1-seguir').inner_text())
+        pg.click('[data-p1-dias=fds]'); pg.wait_for_timeout(100)
+        print('fds -> linhas:', pg.locator('.gs-lin').count(), [x.replace('\n',' ') for x in pg.locator('.gs-dia').all_inner_texts()])
+        pg.locator('.fita-d').nth(9).click(); pg.wait_for_timeout(100)
+        print('+1 dia -> linhas:', pg.locator('.gs-lin').count())
+        pg.screenshot(path=pre+'1_dias.png', full_page=True)
+        pg.click('#p1-seguir'); pg.click('#p2-nada'); pg.wait_for_timeout(300)
+        print('plano refeicoes:', pg.locator('.ref').count(), [x.split(' ·')[0] for x in pg.locator('.dia h3').all_inner_texts()])
+        pg.locator('[data-ir-passo="1"]').click(); pg.wait_for_timeout(200)
+        print('voltar ao 1 mantem dias:', pg.locator('.gs-lin').count())
+        print('hscroll', pg.evaluate('document.documentElement.scrollWidth'), w)
+    print('ERRORS', errs)

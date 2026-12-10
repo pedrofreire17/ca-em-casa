@@ -6,7 +6,7 @@
   const PESSOAS_BASE = [
     { id: 'pai', nome: 'Dino', porDefeito: true, porcao: 1 },
     { id: 'mae', nome: 'Fátima', porDefeito: true, porcao: 1 },
-    { id: 'avo-colaco', nome: 'Avô Colaço', porDefeito: false, porcao: 1 },
+    { id: 'avo-colaco', nome: 'Avô Colaço', porDefeito: true, porcao: 1 },
     { id: 'avo-neca', nome: 'Avô Neca', porDefeito: false, porcao: 1 },
     { id: 'pedro', nome: 'Pedro', porDefeito: false, porcao: 1 },
     { id: 'xana', nome: 'Xana', porDefeito: false, porcao: 1 },
@@ -24,6 +24,14 @@
     if (!s.historico) s.historico = [];
     if (!s.preferidos) s.preferidos = {};
     if (!s.restaurantes) s.restaurantes = [];
+    // Hábitos da família (dito pelo Pedro): o avô Colaço come sempre; o avô Neca vem aos almoços de fim de semana.
+    if (!s.versao || s.versao < 2) {
+      const colaco = (s.pessoas || []).find(x => x.id === 'avo-colaco');
+      if (colaco) colaco.porDefeito = true;
+      if ((s.pessoas || []).some(x => x.id === 'avo-neca') && !s.rotinas.some(r => r.acao === 'pessoas' && (r.pessoas || []).includes('avo-neca')))
+        s.rotinas.push({ id: 'neca-fds', dia: 'fds', refeicao: 'almoco', acao: 'pessoas', pessoas: ['avo-neca'] });
+      s.versao = 2;
+    }
     // Nomes verdadeiros dos pais (antes apareciam como Pai e Mãe).
     for (const x of s.pessoas || []) { if (x.id === 'pai' && x.nome === 'Pai') x.nome = 'Dino'; if (x.id === 'mae' && x.nome === 'Mãe') x.nome = 'Fátima'; }
     if (!s.definicoes) s.definicoes = { letra: 'grande', contraste: false, claro: false, botoes: true };

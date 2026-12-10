@@ -8,7 +8,7 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
         pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
-        pg.click('[data-p1-sopa=jantares]'); pg.wait_for_timeout(150)
+        pg.click('.mais-op summary'); pg.click('[data-p1-sopa=jantares]'); pg.wait_for_timeout(150)
         pg.locator('[data-p1-quem]').nth(2).click(); pg.wait_for_timeout(150)
         pg.click('[data-q-sopa="1"]'); pg.wait_for_timeout(100)
         pg.screenshot(path=pre+'1_quem.png')

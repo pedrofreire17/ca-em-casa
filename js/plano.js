@@ -235,7 +235,7 @@
     });
   }
   // Rotinas que se aplicam a uma refeição (dia da semana 0-6 ou 'todos'; refeição almoco/jantar/ambas).
-  const rotinasDe = (rotinas, data, tipo) => (rotinas || []).filter(r => (r.dia === 'todos' || +r.dia === deIso(data).getDay()) && (r.refeicao === 'ambas' || r.refeicao === tipo));
+  const rotinasDe = (rotinas, data, tipo) => (rotinas || []).filter(r => (r.dia === 'todos' || (r.dia === 'fds' && fimDeSemana(data)) || (r.dia === 'uteis' && !fimDeSemana(data)) || (!['todos', 'fds', 'uteis'].includes(r.dia) && +r.dia === deIso(data).getDay())) && (r.refeicao === 'ambas' || r.refeicao === tipo));
 
   window.Plano = { repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
 })();

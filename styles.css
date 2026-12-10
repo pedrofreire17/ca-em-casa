@@ -263,3 +263,34 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 @keyframes pulsar { 50% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .voz-mic.a-ouvir { animation: none; } }
 .voz-resp { background: var(--acc-suave); border-radius: 14px; padding: 12px 14px; font-weight: 700; }
+
+/* Quem come: escolher uma pessoa e marcar as refeições */
+.quem-pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--esc)), 1fr)); gap: 8px; }
+.qp { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; min-height: calc(60px * var(--esc)); padding: 8px 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg); }
+.qp .av { grid-row: span 2; }
+.qp-n { font-weight: 700; line-height: 1.15; }
+.qp small { color: var(--mute); font-weight: 600; font-size: calc(13px * var(--esc)); }
+.qp[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-suave); }
+.pintar { position: sticky; top: 8px; z-index: 5; margin: 0 16px; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
+.pintar > div:not(.pintar-at) { display: grid; }
+.pintar span { font-size: calc(14px * var(--esc)); opacity: 0.85; }
+.pintar-at { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.pintar-at .chip { border-color: rgba(255, 255, 255, 0.35); color: inherit; min-height: 40px; }
+.pintar > .btn { grid-column: 3; grid-row: 1; }
+.gs-base { font-weight: 700; font-size: calc(14px * var(--esc)); }
+.gs-extra { font-weight: 800; font-size: calc(14px * var(--esc)); color: var(--acc); }
+.gs-nomes { font-weight: 700; font-size: calc(14px * var(--esc)); }
+.gs-cel.pin { justify-items: center; text-align: center; border: 2px dashed var(--line); background: var(--bg); }
+.gs-cel.pin[aria-pressed="true"] { border: 2px solid var(--acc); background: var(--acc-suave); }
+.pin-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-content: center; font-weight: 800; background: var(--surf2); }
+.gs-cel.pin[aria-pressed="true"] .pin-ic { background: var(--acc); color: #fff; }
+.mais-op summary { cursor: pointer; font-size: calc(17px * var(--esc)); min-height: 44px; display: flex; align-items: center; }
+.mais-op[open] { gap: 10px; }
+
+/* Que dias planear */
+.fita { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.fita-d { border: 2px solid var(--line); background: var(--bg); border-radius: 12px; min-height: calc(56px * var(--esc)); display: grid; place-content: center; line-height: 1.1; padding: 4px 0; }
+.fita-d small { font-size: calc(12px * var(--esc)); font-weight: 700; color: var(--mute); text-transform: capitalize; }
+.fita-d b { font-size: calc(18px * var(--esc)); }
+.fita-d[aria-pressed="true"] { border-color: var(--acc); background: var(--acc); color: #fff; }
+.fita-d[aria-pressed="true"] small { color: rgba(255, 255, 255, 0.85); }

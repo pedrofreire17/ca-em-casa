@@ -24,6 +24,7 @@ python3 tests/r.py   # rotinas, a dobrar, marmitas, preferidos, repetir
 python3 tests/t.py   # pratos, pessoas e definições
 python3 tests/u.py   # voltar atrás e desfazer
 python3 tests/v.py   # take away e pedidos por voz/escrita
+python3 tests/p.py   # quem come por pessoa e escolher os dias
 ```
 
 ## Estrutura

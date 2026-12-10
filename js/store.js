@@ -1,5 +1,5 @@
 // Camada de dados. Por agora guarda no próprio telemóvel (localStorage).
-// No passo 4 esta camada passa a sincronizar com o Supabase, sem mudar o resto da app.
+// A partilha com a família (Supabase) está em js/sync.js e usa aplicarRemoto().
 (function () {
   const KEY = 'refeicoes.v1';
 
@@ -17,7 +17,12 @@
   function load() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
+    return normalizar(s);
+  }
+  function normalizar(s) {
     if (!s) s = { pratos: [], pessoas: PESSOAS_BASE.map(p => ({ ...p })) };
+    if (!s.pratos) s.pratos = [];
+    if (!s.pessoas) s.pessoas = PESSOAS_BASE.map(p => ({ ...p }));
     // Acrescenta pratos do catálogo base que ainda não existam (por id), sem mexer nos editados.
     if (!s.opinioes) s.opinioes = [];
     if (!s.rotinas) s.rotinas = [];
@@ -66,6 +71,15 @@
 
   window.Store = {
     get: () => state,
+    // Dados vindos da família (Supabase): substituem os partilhados, mantêm as definições deste telemóvel.
+    aplicarRemoto(dados) {
+      const def = state.definicoes;
+      state = normalizar({ ...JSON.parse(JSON.stringify(dados)), definicoes: def });
+      ultimo = JSON.stringify(state);
+      pilha.length = 0; // não desfazer por cima das mudanças dos outros
+      try { localStorage.setItem(KEY, ultimo); } catch (e) { /* ignorar */ }
+      listeners.forEach(fn => fn(state, 'remoto'));
+    },
     onChange: fn => listeners.add(fn),
     uid,
 

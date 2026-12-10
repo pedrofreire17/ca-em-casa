@@ -944,6 +944,67 @@
     folha.scrollTop = 0;
   }
 
+  /* ---------- A família: partilhar os dados entre telemóveis ---------- */
+  function textoEstado() {
+    const e = Sync.estado(), u = Sync.ultimaVez();
+    if (e === 'ok') return { cls: 'ok', txt: u ? `Tudo partilhado · ${u.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` : 'Tudo partilhado' };
+    if (e === 'a-ligar') return { cls: '', txt: 'A partilhar…' };
+    if (e === 'sem-rede') return { cls: 'aviso', txt: 'Sem rede. Fica guardado aqui e segue quando a rede voltar.' };
+    if (e === 'erro') return { cls: 'aviso', txt: 'Não foi possível partilhar agora. Tenta outra vez daqui a pouco.' };
+    return { cls: '', txt: '' };
+  }
+  function htmlFamilia() {
+    if (!Sync.ligado()) return `<h2 class="sub t" id="familia">A família</h2>
+      <div class="bloco">
+        <p style="margin:0">Partilhar o plano e a lista entre os telemóveis da família. O que um muda, os outros veem.</p>
+        <button class="btn pri full" id="fam-criar">Partilhar com a família</button>
+        <form id="f-fam-codigo" style="display:grid;gap:8px"><label class="campo">Já têm uma casa? Código do convite<input id="fam-codigo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ex.: k7m2p9…"></label><button class="btn full">Entrar</button></form>
+      </div>`;
+    const st = textoEstado(), quem = Sync.quem();
+    const p = Store.get().pessoas.find(x => x.id === quem);
+    return `<h2 class="sub t" id="familia">A família</h2>
+      <div class="bloco">
+        <p class="fam-estado ${st.cls}" role="status"><span class="ponto"></span>${esc(st.txt)}</p>
+        ${p ? `<p class="mute" style="margin:0">Este telemóvel é do(a) ${esc(p.nome)}.</p>` : ''}
+        <a class="btn full" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" id="fam-convite" href="https://wa.me/?text=${encodeURIComponent('Abre este link para teres o plano das refeições no teu telemóvel (Cá em casa):\n' + Sync.link())}">Convidar por WhatsApp</a>
+        <button class="btn full" id="fam-copiar">Copiar link do convite</button>
+        <details class="mais-op"><summary class="t">Mais opções</summary>
+          <p class="mute">Código da casa: <code class="codigo">${esc(Sync.codigo())}</code></p>
+          <button class="btn full" id="fam-agora">Partilhar agora</button>
+          <button class="btn perigo full" id="fam-sair">Deixar de partilhar neste telemóvel</button>
+        </details>
+      </div>`;
+  }
+  async function criarCasa() {
+    try { await Sync.criar(); toast('A casa está pronta. Agora convida a família.', false); }
+    catch (e) { toast('Sem ligação. Tenta outra vez com rede.', false); }
+    render();
+  }
+  // Ecrã de quem abre o link do convite: escolhe quem é e entra.
+  function abrirConvite(codigo) {
+    const ps = Store.get().pessoas;
+    folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo">
+      <h2 class="t">Juntar-se à família</h2>
+      <p style="margin:0">Este telemóvel vai passar a ver o mesmo plano e a mesma lista que o resto da família.</p>
+      <p class="t" style="margin:6px 0 0">Quem vai usar este telemóvel?</p>
+      <div class="quem-sou">${ps.map(p => `<button type="button" class="pessoa-b" data-sou="${esc(p.id)}">${avatar(p.id)}<span>${esc(p.nome)}</span></button>`).join('')}</div>
+      <div class="acoes"><button type="button" class="btn" data-acao="fechar">Agora não</button></div>
+    </div></div>`;
+    folha.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.acao === 'fechar') { Sync.limparLink(); folha.close(); return; }
+      if (b.dataset.sou) {
+        b.disabled = true;
+        let ok = false;
+        try { ok = await Sync.entrar(codigo, b.dataset.sou); } catch (er) { toast('Sem ligação. Abre o link outra vez com rede.', false); b.disabled = false; return; }
+        Sync.limparLink(); folha.close();
+        toast(ok ? 'Pronto! Já estão a partilhar.' : 'Este convite já não é válido. Pede um novo.', false);
+        if (ok) { passoAtual = null; mudarTab('inicio'); }
+      }
+    };
+    abrirFolha();
+  }
+
   /* ---------- Mais: pessoas, definições, opinião ---------- */
   function renderMais() {
     const { pessoas, definicoes: d, opinioes } = Store.get();
@@ -952,6 +1013,7 @@
     const tog = (k, t) => `<label class="linha">${t}<input type="checkbox" data-def="${k}" ${d[k] ? 'checked' : ''}></label>`;
     ecra.innerHTML = `<div class="pag" style="gap:16px">
       <div class="cab"><h1 class="t">Mais</h1></div>
+      ${htmlFamilia()}
 
       <h2 class="sub t" id="pessoas">Quem come</h2>
       <p class="mute" style="margin:0 16px">Normalmente à mesa: <b style="color:var(--ink)">${base.map(p => esc(p.nome)).join(', ') || 'ninguém'}</b>. No plano pode juntar mais pessoas a cada refeição.</p>
@@ -982,7 +1044,7 @@
       <div class="bloco">
         <p>O que gostavam que fosse diferente? O Pedro lê tudo e vai melhorando a app.</p>
         <form id="f-opiniao" style="display:grid;gap:10px">
-          <label class="campo">Quem escreve<select id="op-quem">${pessoas.map(p => p.nome).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
+          <label class="campo">Quem escreve<select id="op-quem">${pessoas.map(p => `<option ${Sync.quem() === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>
           <label class="campo">Mensagem<textarea id="op-texto" placeholder="Ex.: queria ver as receitas com fotografias"></textarea></label>
           <button class="btn pri">Guardar opinião</button>
         </form>
@@ -991,6 +1053,12 @@
         <div style="margin:0 16px"><a class="btn full" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Opiniões sobre a app Cá em casa:\n' + opinioes.map(o => `- ${o.texto} (${o.quem})`).join('\n'))}">Enviar ao Pedro por WhatsApp</a></div>` : ''}
     </div>`;
     $('#f-pessoa').onsubmit = e => { e.preventDefault(); const n = $('#nova-pessoa').value.trim(); if (n) { Store.guardarPessoa({ nome: n }); toast(`${n} juntou-se`); } };
+    const fc = $('#f-fam-codigo');
+    if (fc) fc.onsubmit = async e => {
+      e.preventDefault();
+      const c = $('#fam-codigo').value.trim().replace(/.*casa=/, '');
+      if (c) abrirConvite(c);
+    };
     $('#f-opiniao').onsubmit = e => { e.preventDefault(); const t = $('#op-texto').value.trim(); if (t) { Store.darOpiniao(t, $('#op-quem').value); toast('Obrigado! Opinião guardada'); } };
   }
 
@@ -1004,6 +1072,10 @@
     else if (t.dataset.rmPessoa) Store.apagarPessoa(t.dataset.rmPessoa);
     else if (t.dataset.rmRotina) Store.apagarRotina(t.dataset.rmRotina);
     else if (t.id === 'nova-rotina') novaRotina();
+    else if (t.id === 'fam-criar') criarCasa();
+    else if (t.id === 'fam-agora') Sync.agora().then(() => toast(Sync.estado() === 'ok' ? 'Partilhado' : textoEstado().txt, false));
+    else if (t.id === 'fam-sair') { Sync.sair(); toast('Este telemóvel deixou de partilhar. Os dados ficam cá.', false); render(); }
+    else if (t.id === 'fam-copiar') { (navigator.clipboard ? navigator.clipboard.writeText(Sync.link()) : Promise.reject()).then(() => toast('Link copiado', false), () => toast(Sync.link(), false)); }
     else if (t.id === 'novo-rest') editarRestaurante(null);
     else if (t.dataset.edRest) editarRestaurante(t.dataset.edRest);
     else if (t.dataset.letra) Store.definir('letra', t.dataset.letra);
@@ -1030,6 +1102,12 @@
 
   // Re-render do ecrã quando os dados mudam, sem fechar uma folha aberta.
   Store.onChange((s, tipo) => {
+    if (tipo === 'remoto') {
+      const pl = Store.get().plano;
+      if (passoAtual != null && passoAtual >= 2 && !(pl && pl.passo !== 'feito')) passoAtual = pl ? null : 1;
+      if (!folha.open) { render(); toast('Atualizado com as mudanças da família', false); }
+      return;
+    }
     if (tipo === 'desfazer') {
       const pl = Store.get().plano;
       if (passoAtual == null || passoAtual >= 3) passoAtual = pl && pl.passo !== 'feito' ? pl.passo : (pl ? null : 1);
@@ -1044,5 +1122,9 @@
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea, select')) { e.preventDefault(); desfazer(); }
   });
+  // Estado da partilha: só redesenha o "Mais" (onde aparece).
+  Sync.onEstado(() => { const el = document.querySelector('.fam-estado'); if (el && tab === 'mais') { const st = textoEstado(); el.className = 'fam-estado ' + st.cls; el.lastChild.textContent = st.txt; } });
   mudarTab('inicio', true);
+  const convite = Sync.codigoDoLink();
+  if (convite) { if (Sync.codigo() === convite) Sync.limparLink(); else abrirConvite(convite); }
 }

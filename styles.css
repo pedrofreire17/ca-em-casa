@@ -294,3 +294,12 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 .fita-d b { font-size: calc(18px * var(--esc)); }
 .fita-d[aria-pressed="true"] { border-color: var(--acc); background: var(--acc); color: #fff; }
 .fita-d[aria-pressed="true"] small { color: rgba(255, 255, 255, 0.85); }
+
+/* A família (partilha entre telemóveis) */
+.fam-estado { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.fam-estado .ponto { width: 10px; height: 10px; border-radius: 50%; background: var(--mute, #8a93a6); flex: none; }
+.fam-estado.ok .ponto { background: #1fa855; }
+.fam-estado.aviso { color: #a35a00; }
+.fam-estado.aviso .ponto { background: #e69500; }
+.codigo { font-family: ui-monospace, monospace; word-break: break-all; background: var(--surf2); padding: 2px 6px; border-radius: 6px; }
+.quem-sou { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }

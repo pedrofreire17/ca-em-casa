@@ -1,0 +1,161 @@
+// Catálogo inicial de pratos. Quantidades POR PESSOA (adulto).
+// secção = zona do supermercado, usada para ordenar a lista de compras.
+// tipo: carne | peixe | vegetariano ; origem: tradicional | outros ; categoria: prato (por defeito) | sopa
+const S = { talho: 'Talho', peixe: 'Peixaria', legumes: 'Frutas e legumes', mercearia: 'Mercearia', frio: 'Laticínios e frio', padaria: 'Padaria', congelados: 'Congelados' };
+
+const i = (nome, qtd, unidade, seccao) => ({ nome, qtd, unidade, seccao });
+
+window.PRATOS_BASE = [
+  { id: 'bacalhau-bras', nome: 'Bacalhau à Brás', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Bacalhau desfiado', 120, 'g', S.congelados), i('Batata palha', 60, 'g', S.mercearia), i('Ovos', 2, 'un', S.frio), i('Cebola', 0.5, 'un', S.legumes), i('Azeitonas pretas', 20, 'g', S.mercearia), i('Salsa', 0.1, 'molho', S.legumes) ] },
+  { id: 'bacalhau-natas', nome: 'Bacalhau com natas', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Bacalhau desfiado', 130, 'g', S.congelados), i('Batata', 200, 'g', S.legumes), i('Natas', 70, 'ml', S.frio), i('Cebola', 0.5, 'un', S.legumes), i('Queijo ralado', 20, 'g', S.frio) ] },
+  { id: 'bacalhau-gomes-sa', nome: 'Bacalhau à Gomes de Sá', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Lombo de bacalhau', 180, 'g', S.congelados), i('Batata', 250, 'g', S.legumes), i('Cebola', 1, 'un', S.legumes), i('Ovos', 1, 'un', S.frio), i('Azeitonas pretas', 20, 'g', S.mercearia), i('Azeite', 40, 'ml', S.mercearia) ] },
+  { id: 'cozido', nome: 'Cozido à portuguesa', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Carne de vaca para cozer', 150, 'g', S.talho), i('Entrecosto de porco', 120, 'g', S.talho), i('Chouriço', 0.25, 'un', S.talho), i('Farinheira', 0.25, 'un', S.talho), i('Couve lombarda', 0.25, 'un', S.legumes), i('Batata', 200, 'g', S.legumes), i('Cenoura', 1, 'un', S.legumes), i('Arroz', 50, 'g', S.mercearia) ] },
+  { id: 'arroz-pato', nome: 'Arroz de pato', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Pato', 0.25, 'un', S.talho), i('Arroz', 90, 'g', S.mercearia), i('Chouriço', 0.25, 'un', S.talho), i('Cebola', 0.5, 'un', S.legumes), i('Bacon', 30, 'g', S.talho) ] },
+  { id: 'feijoada', nome: 'Feijoada à transmontana', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Feijão encarnado cozido', 200, 'g', S.mercearia), i('Entremeada', 100, 'g', S.talho), i('Chouriço', 0.25, 'un', S.talho), i('Orelheira', 60, 'g', S.talho), i('Cenoura', 0.5, 'un', S.legumes), i('Couve', 0.15, 'un', S.legumes), i('Arroz', 70, 'g', S.mercearia) ] },
+  { id: 'carne-alentejana', nome: 'Carne de porco à alentejana', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Carne de porco em cubos', 180, 'g', S.talho), i('Amêijoa', 150, 'g', S.peixe), i('Batata', 200, 'g', S.legumes), i('Vinho branco', 50, 'ml', S.mercearia), i('Coentros', 0.15, 'molho', S.legumes), i('Alho', 2, 'dente', S.legumes) ] },
+  { id: 'polvo-lagareiro', nome: 'Polvo à lagareiro', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Polvo', 300, 'g', S.congelados), i('Batata pequena', 250, 'g', S.legumes), i('Azeite', 60, 'ml', S.mercearia), i('Alho', 3, 'dente', S.legumes), i('Grelos', 100, 'g', S.legumes) ] },
+  { id: 'caldeirada', nome: 'Caldeirada de peixe', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Peixe variado', 250, 'g', S.peixe), i('Batata', 200, 'g', S.legumes), i('Tomate', 1, 'un', S.legumes), i('Pimento', 0.5, 'un', S.legumes), i('Cebola', 1, 'un', S.legumes), i('Vinho branco', 50, 'ml', S.mercearia) ] },
+  { id: 'sardinhas', nome: 'Sardinhas assadas com salada', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Sardinhas', 4, 'un', S.peixe), i('Batata', 200, 'g', S.legumes), i('Pimento', 0.5, 'un', S.legumes), i('Tomate', 1, 'un', S.legumes), i('Broa', 0.15, 'un', S.padaria) ] },
+  { id: 'dourada-grelhada', nome: 'Dourada grelhada com legumes', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Dourada', 1, 'un', S.peixe), i('Batata', 200, 'g', S.legumes), i('Brócolos', 120, 'g', S.legumes), i('Limão', 0.5, 'un', S.legumes) ] },
+  { id: 'pescada-cozida', nome: 'Pescada cozida com todos', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Pescada em postas', 200, 'g', S.peixe), i('Batata', 200, 'g', S.legumes), i('Cenoura', 1, 'un', S.legumes), i('Feijão verde', 100, 'g', S.legumes), i('Ovos', 1, 'un', S.frio) ] },
+  { id: 'arroz-marisco', nome: 'Arroz de marisco', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Mistura de marisco', 200, 'g', S.congelados), i('Arroz', 90, 'g', S.mercearia), i('Tomate', 1, 'un', S.legumes), i('Cebola', 0.5, 'un', S.legumes), i('Coentros', 0.15, 'molho', S.legumes) ] },
+  { id: 'arroz-tamboril', nome: 'Arroz de tamboril', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Tamboril', 200, 'g', S.peixe), i('Camarão', 80, 'g', S.congelados), i('Arroz', 90, 'g', S.mercearia), i('Tomate', 1, 'un', S.legumes), i('Coentros', 0.15, 'molho', S.legumes) ] },
+  { id: 'frango-assado', nome: 'Frango assado com batatas', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Frango', 0.33, 'un', S.talho), i('Batata', 250, 'g', S.legumes), i('Alho', 2, 'dente', S.legumes), i('Limão', 0.25, 'un', S.legumes) ] },
+  { id: 'bifanas', nome: 'Bifanas à moda de Vendas Novas', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Bifanas de porco', 150, 'g', S.talho), i('Papo-secos', 2, 'un', S.padaria), i('Alho', 2, 'dente', S.legumes), i('Vinho branco', 40, 'ml', S.mercearia) ] },
+  { id: 'rojoes', nome: 'Rojões à minhota', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Carne de porco (rojões)', 200, 'g', S.talho), i('Batata', 200, 'g', S.legumes), i('Castanhas', 60, 'g', S.legumes), i('Vinho branco', 50, 'ml', S.mercearia) ] },
+  { id: 'bitoque', nome: 'Bitoque', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Bife de vaca', 180, 'g', S.talho), i('Ovos', 1, 'un', S.frio), i('Batata', 200, 'g', S.legumes), i('Arroz', 60, 'g', S.mercearia), i('Alface', 0.2, 'un', S.legumes) ] },
+  { id: 'jardineira', nome: 'Jardineira', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Carne de vaca para estufar', 180, 'g', S.talho), i('Batata', 150, 'g', S.legumes), i('Cenoura', 1, 'un', S.legumes), i('Ervilhas', 60, 'g', S.congelados) ] },
+  { id: 'empadao', nome: 'Empadão de carne', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Carne picada', 150, 'g', S.talho), i('Batata', 250, 'g', S.legumes), i('Leite', 50, 'ml', S.frio), i('Cebola', 0.5, 'un', S.legumes), i('Queijo ralado', 20, 'g', S.frio) ] },
+  { id: 'arroz-frango', nome: 'Arroz de frango', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Frango em pedaços', 200, 'g', S.talho), i('Arroz', 90, 'g', S.mercearia), i('Chouriço', 0.15, 'un', S.talho), i('Cebola', 0.5, 'un', S.legumes) ] },
+  { id: 'caldo-verde', nome: 'Caldo verde', origem: 'tradicional', tipo: 'carne', categoria: 'sopa', ingredientes: [
+    i('Couve galega cortada', 80, 'g', S.legumes), i('Batata', 150, 'g', S.legumes), i('Chouriço', 0.15, 'un', S.talho), i('Cebola', 0.25, 'un', S.legumes) ] },
+  { id: 'sopa-legumes', nome: 'Sopa de legumes', origem: 'tradicional', tipo: 'vegetariano', categoria: 'sopa', ingredientes: [
+    i('Batata', 100, 'g', S.legumes), i('Cenoura', 1, 'un', S.legumes), i('Courgette', 0.3, 'un', S.legumes), i('Abóbora', 80, 'g', S.legumes), i('Cebola', 0.25, 'un', S.legumes) ] },
+  { id: 'esparguete-bolonhesa', nome: 'Esparguete à bolonhesa', origem: 'outros', tipo: 'carne', ingredientes: [
+    i('Esparguete', 100, 'g', S.mercearia), i('Carne picada', 130, 'g', S.talho), i('Polpa de tomate', 100, 'g', S.mercearia), i('Cebola', 0.5, 'un', S.legumes), i('Queijo ralado', 20, 'g', S.frio) ] },
+  { id: 'lasanha', nome: 'Lasanha', origem: 'outros', tipo: 'carne', ingredientes: [
+    i('Placas de lasanha', 80, 'g', S.mercearia), i('Carne picada', 130, 'g', S.talho), i('Polpa de tomate', 100, 'g', S.mercearia), i('Molho bechamel', 80, 'ml', S.frio), i('Queijo mozzarella', 40, 'g', S.frio) ] },
+  { id: 'salmao-forno', nome: 'Salmão no forno com legumes', origem: 'outros', tipo: 'peixe', ingredientes: [
+    i('Salmão em postas', 180, 'g', S.peixe), i('Batata doce', 200, 'g', S.legumes), i('Brócolos', 120, 'g', S.legumes), i('Limão', 0.25, 'un', S.legumes) ] },
+  { id: 'caril-frango', nome: 'Caril de frango', origem: 'outros', tipo: 'carne', ingredientes: [
+    i('Peito de frango', 180, 'g', S.talho), i('Leite de coco', 100, 'ml', S.mercearia), i('Caril em pó', 5, 'g', S.mercearia), i('Arroz basmati', 80, 'g', S.mercearia), i('Cebola', 0.5, 'un', S.legumes) ] },
+  { id: 'hamburguer', nome: 'Hambúrguer no prato', origem: 'outros', tipo: 'carne', ingredientes: [
+    i('Hambúrguer de vaca', 1, 'un', S.talho), i('Ovos', 1, 'un', S.frio), i('Batata', 200, 'g', S.legumes), i('Alface', 0.2, 'un', S.legumes) ] },
+  { id: 'omelete', nome: 'Omelete com salada', origem: 'outros', tipo: 'vegetariano', ingredientes: [
+    i('Ovos', 3, 'un', S.frio), i('Cogumelos', 60, 'g', S.legumes), i('Queijo', 30, 'g', S.frio), i('Alface', 0.25, 'un', S.legumes), i('Tomate', 1, 'un', S.legumes) ] },
+  { id: 'risotto-cogumelos', nome: 'Risotto de cogumelos', origem: 'outros', tipo: 'vegetariano', ingredientes: [
+    i('Arroz carolino', 90, 'g', S.mercearia), i('Cogumelos', 120, 'g', S.legumes), i('Queijo parmesão', 25, 'g', S.frio), i('Cebola', 0.5, 'un', S.legumes), i('Vinho branco', 40, 'ml', S.mercearia) ] },
+  { id: 'grao-bacalhau', nome: 'Salada de grão com bacalhau', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Grão-de-bico cozido', 150, 'g', S.mercearia), i('Bacalhau desfiado', 100, 'g', S.congelados), i('Ovos', 1, 'un', S.frio), i('Cebola roxa', 0.25, 'un', S.legumes), i('Salsa', 0.1, 'molho', S.legumes) ] },
+  { id: 'sopa-feijao', nome: 'Sopa de feijão', origem: 'tradicional', tipo: 'vegetariano', categoria: 'sopa', ingredientes: [
+    i('Feijão encarnado cozido', 80, 'g', S.mercearia), i('Batata', 80, 'g', S.legumes), i('Couve', 0.1, 'un', S.legumes), i('Cenoura', 0.5, 'un', S.legumes), i('Cebola', 0.25, 'un', S.legumes) ] },
+  { id: 'creme-abobora', nome: 'Creme de abóbora', origem: 'tradicional', tipo: 'vegetariano', categoria: 'sopa', ingredientes: [
+    i('Abóbora', 180, 'g', S.legumes), i('Batata', 60, 'g', S.legumes), i('Cebola', 0.25, 'un', S.legumes), i('Cenoura', 0.5, 'un', S.legumes) ] },
+  { id: 'sopa-grao-espinafres', nome: 'Sopa de grão com espinafres', origem: 'tradicional', tipo: 'vegetariano', categoria: 'sopa', ingredientes: [
+    i('Grão-de-bico cozido', 80, 'g', S.mercearia), i('Espinafres', 50, 'g', S.legumes), i('Batata', 60, 'g', S.legumes), i('Cebola', 0.25, 'un', S.legumes) ] },
+  { id: 'canja', nome: 'Canja de galinha', origem: 'tradicional', tipo: 'carne', categoria: 'sopa', ingredientes: [
+    i('Frango em pedaços', 80, 'g', S.talho), i('Massa para sopa', 25, 'g', S.mercearia), i('Cenoura', 0.3, 'un', S.legumes), i('Limão', 0.1, 'un', S.legumes) ] },
+  { id: 'creme-cenoura', nome: 'Creme de cenoura', origem: 'outros', tipo: 'vegetariano', categoria: 'sopa', ingredientes: [
+    i('Cenoura', 2, 'un', S.legumes), i('Batata', 60, 'g', S.legumes), i('Cebola', 0.25, 'un', S.legumes) ] },
+  { id: 'sopa-peixe', nome: 'Sopa de peixe', origem: 'tradicional', tipo: 'peixe', categoria: 'sopa', ingredientes: [
+    i('Peixe variado', 80, 'g', S.peixaria), i('Tomate', 0.5, 'un', S.legumes), i('Massa para sopa', 20, 'g', S.mercearia), i('Cebola', 0.25, 'un', S.legumes), i('Coentros', 0.1, 'molho', S.legumes) ] },
+];
+
+window.SECCOES = Object.values(S);
+
+// ---- Metadados por prato: época (meses 1-12), tempo (min), bom para marmita, cores da imagem ----
+const META = {
+  'bacalhau-bras':        { epoca: [], tempo: 30, marmita: false, cor: ['#d8a347', '#5a3413'] },
+  'bacalhau-natas':       { epoca: [12], tempo: 45, marmita: true, cor: ['#c98a3a', '#5a3413'] },
+  'bacalhau-gomes-sa':    { epoca: [12], tempo: 50, marmita: false, cor: ['#b9853a', '#4a2c10'] },
+  'cozido':               { epoca: [11, 12, 1, 2], tempo: 150, marmita: true, cor: ['#8d3b2b', '#3a1410'] },
+  'arroz-pato':           { epoca: [11, 12, 1], tempo: 90, marmita: true, cor: ['#a8622c', '#40210d'] },
+  'feijoada':             { epoca: [11, 12, 1, 2], tempo: 120, marmita: true, cor: ['#7a2a22', '#2c0e0b'] },
+  'carne-alentejana':     { epoca: [], tempo: 60, marmita: false, cor: ['#9b6a2c', '#3a230b'] },
+  'polvo-lagareiro':      { epoca: [12], tempo: 70, marmita: false, cor: ['#6a3a6e', '#24122a'] },
+  'caldeirada':           { epoca: [], tempo: 60, marmita: false, cor: ['#b4572e', '#3e1a0b'] },
+  'sardinhas':            { epoca: [6, 7, 8, 9], tempo: 30, marmita: false, cor: ['#2d6f8f', '#0e2a38'] },
+  'dourada-grelhada':     { epoca: [], tempo: 30, marmita: false, cor: ['#3a7f8f', '#10303a'] },
+  'pescada-cozida':       { epoca: [], tempo: 30, marmita: false, cor: ['#7f9a6a', '#283620'] },
+  'arroz-marisco':        { epoca: [], tempo: 50, marmita: false, cor: ['#c4502e', '#44160a'] },
+  'arroz-tamboril':       { epoca: [], tempo: 50, marmita: false, cor: ['#c06a3a', '#40200e'] },
+  'frango-assado':        { epoca: [], tempo: 75, marmita: true, cor: ['#b0742a', '#3f230b'] },
+  'bifanas':              { epoca: [5, 6, 7, 8, 9], tempo: 25, marmita: false, cor: ['#a0582a', '#38190a'] },
+  'rojoes':               { epoca: [10, 11, 12, 1], tempo: 60, marmita: true, cor: ['#8a4a26', '#2e1409'] },
+  'bitoque':              { epoca: [], tempo: 25, marmita: false, cor: ['#8c4a2a', '#2e140a'] },
+  'jardineira':           { epoca: [10, 11, 12, 1, 2, 3], tempo: 80, marmita: true, cor: ['#8f5a2e', '#30190a'] },
+  'empadao':              { epoca: [], tempo: 60, marmita: true, cor: ['#9a5a2e', '#33190a'] },
+  'arroz-frango':         { epoca: [], tempo: 45, marmita: true, cor: ['#b88a3a', '#40280e'] },
+  'caldo-verde':          { epoca: [10, 11, 12, 1, 2, 3], tempo: 35, marmita: true, cor: ['#3d6b2e', '#142812'] },
+  'sopa-legumes':         { epoca: [], tempo: 40, marmita: true, cor: ['#c2702a', '#3e1f08'] },
+  'esparguete-bolonhesa': { epoca: [], tempo: 35, marmita: true, cor: ['#b0402a', '#3a120a'] },
+  'lasanha':              { epoca: [], tempo: 75, marmita: true, cor: ['#b4502a', '#3c160a'] },
+  'salmao-forno':         { epoca: [], tempo: 35, marmita: false, cor: ['#d16a4a', '#4a1d12'] },
+  'caril-frango':         { epoca: [], tempo: 40, marmita: true, cor: ['#c9952a', '#47300a'] },
+  'hamburguer':           { epoca: [], tempo: 25, marmita: false, cor: ['#7a3e22', '#2a1208'] },
+  'omelete':              { epoca: [], tempo: 15, marmita: false, cor: ['#d6b13a', '#4a3a0a'] },
+  'risotto-cogumelos':    { epoca: [10, 11], tempo: 40, marmita: false, cor: ['#8f7a5a', '#2e261a'] },
+  'sopa-feijao':          { epoca: [10, 11, 12, 1, 2, 3], tempo: 45, marmita: true, cor: ['#7a2a22', '#2c0e0b'] },
+  'creme-abobora':        { epoca: [9, 10, 11, 12], tempo: 35, marmita: true, cor: ['#e08a2a', '#4a2508'] },
+  'sopa-grao-espinafres': { epoca: [], tempo: 35, marmita: true, cor: ['#4f7a2e', '#1a2a10'] },
+  'canja':                { epoca: [11, 12, 1, 2], tempo: 50, marmita: true, cor: ['#d6b13a', '#4a3a0a'] },
+  'creme-cenoura':        { epoca: [], tempo: 30, marmita: true, cor: ['#e0702a', '#4a2008'] },
+  'sopa-peixe':           { epoca: [], tempo: 50, marmita: true, cor: ['#b4572e', '#3e1a0b'] },
+  'grao-bacalhau':        { epoca: [5, 6, 7, 8, 9], tempo: 20, marmita: true, cor: ['#a89a5a', '#36301a'] },
+};
+for (const p of window.PRATOS_BASE) Object.assign(p, META[p.id] || {});
+
+// ---- Preços médios aproximados (€) por kg, litro ou unidade. Os pais podem corrigir. ----
+// [preço, base] em que base: 'kg' (para g), 'l' (para ml), 'un' (para un/dente/molho)
+window.PRECOS = {
+  'Bacalhau desfiado': [11, 'kg'], 'Lombo de bacalhau': [16, 'kg'], 'Batata': [1.2, 'kg'], 'Batata palha': [6, 'kg'],
+  'Batata pequena': [1.6, 'kg'], 'Batata doce': [2, 'kg'], 'Ovos': [0.28, 'un'], 'Cebola': [0.25, 'un'], 'Cebola roxa': [0.3, 'un'],
+  'Azeitonas pretas': [6, 'kg'], 'Salsa': [0.8, 'un'], 'Coentros': [0.8, 'un'], 'Natas': [4, 'l'], 'Queijo ralado': [10, 'kg'],
+  'Azeite': [8, 'l'], 'Carne de vaca para cozer': [9, 'kg'], 'Entrecosto de porco': [6, 'kg'], 'Chouriço': [3, 'un'],
+  'Farinheira': [2.5, 'un'], 'Couve lombarda': [1.5, 'un'], 'Cenoura': [0.15, 'un'], 'Arroz': [1.5, 'kg'], 'Pato': [12, 'un'],
+  'Bacon': [10, 'kg'], 'Feijão encarnado cozido': [2.5, 'kg'], 'Entremeada': [6, 'kg'], 'Orelheira': [5, 'kg'], 'Couve': [1.2, 'un'],
+  'Carne de porco em cubos': [7, 'kg'], 'Amêijoa': [12, 'kg'], 'Vinho branco': [3, 'l'], 'Alho': [0.1, 'un'], 'Polvo': [14, 'kg'],
+  'Grelos': [4, 'kg'], 'Peixe variado': [9, 'kg'], 'Tomate': [0.35, 'un'], 'Pimento': [0.6, 'un'], 'Sardinhas': [0.5, 'un'],
+  'Broa': [2.5, 'un'], 'Dourada': [4.5, 'un'], 'Brócolos': [3, 'kg'], 'Limão': [0.3, 'un'], 'Pescada em postas': [9, 'kg'],
+  'Feijão verde': [4, 'kg'], 'Mistura de marisco': [9, 'kg'], 'Tamboril': [16, 'kg'], 'Camarão': [12, 'kg'], 'Frango': [7, 'un'],
+  'Bifanas de porco': [7, 'kg'], 'Papo-secos': [0.15, 'un'], 'Carne de porco (rojões)': [6.5, 'kg'], 'Castanhas': [6, 'kg'],
+  'Bife de vaca': [15, 'kg'], 'Alface': [0.9, 'un'], 'Carne de vaca para estufar': [10, 'kg'], 'Ervilhas': [3, 'kg'],
+  'Carne picada': [8, 'kg'], 'Leite': [0.9, 'l'], 'Frango em pedaços': [5, 'kg'], 'Couve galega cortada': [5, 'kg'],
+  'Courgette': [0.7, 'un'], 'Abóbora': [1.8, 'kg'], 'Esparguete': [1.5, 'kg'], 'Polpa de tomate': [2, 'kg'], 'Placas de lasanha': [4, 'kg'],
+  'Molho bechamel': [4, 'l'], 'Queijo mozzarella': [9, 'kg'], 'Salmão em postas': [18, 'kg'], 'Peito de frango': [8, 'kg'],
+  'Leite de coco': [4, 'l'], 'Caril em pó': [20, 'kg'], 'Arroz basmati': [3, 'kg'], 'Hambúrguer de vaca': [1.2, 'un'],
+  'Cogumelos': [6, 'kg'], 'Queijo': [9, 'kg'], 'Arroz carolino': [1.8, 'kg'], 'Queijo parmesão': [22, 'kg'], 'Grão-de-bico cozido': [2.5, 'kg'], 'Espinafres': [6, 'kg'], 'Massa para sopa': [1.6, 'kg'],
+};
+
+// Custo de um ingrediente para uma dada quantidade. Desconhecido = 0.
+window.custoIngrediente = function (ing, mult = 1) {
+  const p = window.PRECOS[ing.nome];
+  if (!p) return 0;
+  const q = (+ing.qtd || 0) * mult;
+  const [preco, base] = p;
+  if (base === 'kg') return ing.unidade === 'kg' ? q * preco : ing.unidade === 'g' ? q / 1000 * preco : 0;
+  if (base === 'l') return ing.unidade === 'l' ? q * preco : ing.unidade === 'ml' ? q / 1000 * preco : 0;
+  return ['un', 'dente', 'molho'].includes(ing.unidade) ? q * preco : 0;
+};
+window.custoPorPessoa = p => p.ingredientes.reduce((s, i) => s + window.custoIngrediente(i), 0);

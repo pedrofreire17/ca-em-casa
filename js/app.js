@@ -1,0 +1,770 @@
+{
+  const $ = sel => document.querySelector(sel);
+  const ecra = $('#ecra');
+  const folha = $('#folha');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const eur = n => n.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: n < 10 ? 2 : 0 });
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  const TIPOS = { carne: 'Carne', peixe: 'Peixe', vegetariano: 'Vegetariano' };
+  const CORES_TIPO = { carne: ['#8c4a2a', '#2e140a'], peixe: ['#2d6f8f', '#0e2a38'], vegetariano: ['#5f8a3a', '#1e2e12'] };
+  const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const PORCOES = [[0.5, 'Criança / pouco'], [0.75, 'Pequena'], [1, 'Normal'], [1.25, 'Grande']];
+  const UNIDADES = ['g', 'kg', 'ml', 'l', 'un', 'dente', 'molho', 'colher'];
+  const mesAtual = new Date().getMonth() + 1;
+
+  let tab = 'inicio', filtro = 'todos', pesquisa = '';
+
+  /* ---------- Utilidades ---------- */
+  const daEpoca = p => (p.epoca || []).includes(mesAtual);
+  const porcoesBase = () => Store.get().pessoas.filter(p => p.porDefeito).reduce((s, p) => s + (+p.porcao || 1), 0) || 1;
+  function toast(txt) {
+    document.querySelectorAll('.toast').forEach(x => x.remove());
+    const t = document.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = txt;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2800);
+  }
+  function aplicarDefinicoes() {
+    const d = Store.get().definicoes, r = document.documentElement;
+    r.dataset.letra = d.letra;
+    r.toggleAttribute('data-escuro', !!d.escuro);
+    r.toggleAttribute('data-contraste', !!d.contraste);
+    r.toggleAttribute('data-botoes', !!d.botoes);
+  }
+
+  // Imagem desenhada de um prato: fundo nas cores do prato, um prato visto de cima com comida.
+  function arte(p) {
+    let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const r = () => (h = (h * 16807) % 2147483647) / 2147483647;
+    const cor = p.cor || CORES_TIPO[p.tipo] || CORES_TIPO.carne;
+    const tons = [cor[0], '#f3e2b8', '#e9a85a', '#7fae4e', '#c4553c'];
+    let comida = '';
+    for (let i = 0; i < 6; i++) {
+      comida += `<ellipse cx="${70 + r() * 60}" cy="${62 + r() * 26}" rx="${10 + r() * 16}" ry="${6 + r() * 8}" fill="${tons[(i + (h % 3)) % tons.length]}" opacity="0.95"/>`;
+    }
+    return `<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="background:linear-gradient(150deg,${cor[0]},${cor[1]})">
+      <circle cx="${150 + r() * 30}" cy="${20 + r() * 20}" r="40" fill="rgba(255,255,255,0.07)"/>
+      <ellipse cx="100" cy="86" rx="72" ry="36" fill="rgba(0,0,0,0.35)"/>
+      <ellipse cx="100" cy="78" rx="66" ry="33" fill="#f7f3ea"/>
+      <ellipse cx="100" cy="76" rx="52" ry="25" fill="#e6dfcf"/>${comida}
+      <path d="M152 30c8 10 8 22 0 32M164 34c6 8 6 16 0 24" stroke="rgba(255,255,255,0.35)" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+  }
+  const cartao = (p, sub) => `<button class="prato" data-ver="${esc(p.id)}" aria-label="${esc(p.nome)}">${arte(p)}
+      ${p.favorito ? '<span class="fav" aria-hidden="true">♥</span>' : ''}
+      <span class="rot">${sub ? `<small>${esc(sub)}</small>` : ''}<b>${esc(p.nome)}</b></span></button>`;
+  const fila = (titulo, lista, subFn) => lista.length ? `<section class="fila"><div class="fila-cab"><h2 class="t">${titulo}</h2><span>${lista.length} ${lista.length === 1 ? 'prato' : 'pratos'}</span></div>
+      <div class="rolo">${lista.map(p => cartao(p, subFn ? subFn(p) : '')).join('')}</div></section>` : '';
+
+  /* ---------- Navegação ---------- */
+  function mudarTab(t) {
+    tab = t;
+    document.querySelectorAll('.menu button[data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    render();
+    window.scrollTo(0, 0);
+  }
+  function render() {
+    aplicarDefinicoes();
+    ({ inicio: renderInicio, pratos: renderPratos, compras: renderCompras, mais: renderMais })[tab]();
+  }
+
+  /* ---------- Planeamento guiado (5 passos) e acompanhamento ---------- */
+  const PASSOS = ['Quem come', 'Ter em conta', 'Plano', 'Supermercado', 'Lista'];
+  const ESTADOS = { cozinhar: 'Cozinhar', takeaway: 'Take away', fora: 'Comer fora', restos: 'Restos' };
+  const NOME_REF = { almoco: 'Almoço', jantar: 'Jantar' };
+  let rascunho = null; // passos 1 e 2, antes de existir plano
+  let passoAtual = null; // 1..5 enquanto se planeia; null = acompanhamento
+
+  const pessoasPorId = () => Object.fromEntries(Store.get().pessoas.map(p => [p.id, p]));
+  const pratoPorId = id => Store.get().pratos.find(p => p.id === id);
+  const nomesPessoas = ids => { const m = pessoasPorId(); const n = ids.map(id => m[id]?.nome).filter(Boolean); return n.length <= 4 ? n.join(', ').replace(/, ([^,]*)$/, ' e $1') : `${n.length} pessoas`; };
+
+  const CORES_PESSOA = ['#2456e6', '#c2410c', '#6d5a2e', '#2f7d5b', '#7c3aed', '#db2777', '#0e7490', '#a16207', '#4d7c0f', '#be123c'];
+  const iniciais = n => { const w = String(n).trim().split(/\s+/); return w.length > 1 ? (w[0][0] + w[w.length - 1][0]).toUpperCase() : w[0].slice(0, 2); };
+  function avatar(id, extra = '') {
+    const ps = Store.get().pessoas, i = ps.findIndex(p => p.id === id), p = ps[i];
+    if (!p) return '';
+    return `<span class="av ${extra}" style="--c:${CORES_PESSOA[i % CORES_PESSOA.length]}" title="${esc(p.nome)}" aria-hidden="true">${esc(iniciais(p.nome))}</span>`;
+  }
+  const avatares = (ids, max = 4) => `<span class="avs">${ids.slice(0, max).map(id => avatar(id)).join('')}${ids.length > max ? `<span class="av mais">+${ids.length - max}</span>` : ''}</span>`;
+  const chave = (d, t) => `${d}|${t}`;
+  const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const ACOES = { pessoas: 'Vêm também…', sopa: 'Há sopa', nao: 'Não planear', peixe: 'É peixe', carne: 'É carne', vegetariano: 'É vegetariano', takeaway: 'É take away', prato: 'Prato fixo…' };
+  function textoRotina(r) {
+    const quando = r.dia === 'todos' ? 'Todos os dias' : `${DIAS_SEM[+r.dia]}${['0', '6'].includes(String(r.dia)) ? '' : '-feira'}`;
+    const ref = r.refeicao === 'ambas' ? 'ao almoço e ao jantar' : r.refeicao === 'almoco' ? 'ao almoço' : 'ao jantar';
+    const o = r.acao === 'pessoas' ? `vêm ${nomesPessoas(r.pessoas || []) || 'ninguém'}` : r.acao === 'prato' ? (pratoPorId(r.pratoId)?.nome || 'prato apagado') : ACOES[r.acao].toLowerCase();
+    return `${quando} ${ref}: ${o}`;
+  }
+  function novoRascunho() {
+    const base = Store.get().pessoas.filter(p => p.porDefeito).map(p => p.id);
+    const slots = {};
+    for (const d of Plano.proximosDias(7)) for (const t of ['almoco', 'jantar']) slots[chave(d, t)] = { ativo: true, pessoas: [...base], sopa: false };
+    aplicarRotinas(slots);
+    return { slots, terEmConta: '' };
+  }
+  // Rotinas de pessoas, sopa e "não planear" entram logo no passo 1 (também quando se cria uma rotina a meio).
+  function aplicarRotinas(slots) {
+    const { rotinas } = Store.get();
+    for (const [k, s] of Object.entries(slots)) {
+      const [d, t] = k.split('|');
+      for (const r of Plano.rotinasDe(rotinas, d, t)) {
+        if (r.acao === 'pessoas') s.pessoas = [...new Set([...s.pessoas, ...(r.pessoas || [])])];
+        else if (r.acao === 'sopa') s.sopa = true;
+        else if (r.acao === 'nao') s.ativo = false;
+      }
+    }
+  }
+  function rascunhoDoPlano(pl) {
+    const r = novoRascunho();
+    for (const k in r.slots) r.slots[k].ativo = false;
+    for (const x of pl.refeicoes) r.slots[chave(x.data, x.tipo)] = { ativo: true, pessoas: [...x.pessoas], sopa: !!(x.querSopa || x.sopaId) };
+    r.terEmConta = pl.terEmConta || '';
+    return r;
+  }
+  function cabPassos(n) {
+    return `<div class="cab"><span class="over">Planear · passo ${n} de 5</span>
+      <ol class="passos" aria-label="Passos">${PASSOS.map((t, i) => `<li ${i + 1 === n ? 'aria-current="step"' : ''} class="${i + 1 < n ? 'feito' : ''}"><span>${i + 1}</span>${t}</li>`).join('')}</ol></div>`;
+  }
+
+  function renderInicio() {
+    const plano = Store.get().plano;
+    if (passoAtual == null && (!plano || plano.passo !== 'feito')) passoAtual = plano ? plano.passo : 1;
+    if (passoAtual == null) return renderAcompanhamento();
+    if (passoAtual <= 2 && !rascunho) rascunho = novoRascunho();
+    ({ 1: passo1, 2: passo2, 3: passo3, 4: passo4, 5: passo5 })[passoAtual]();
+  }
+  function irPara(n) {
+    passoAtual = n;
+    if (n >= 3) Store.mudarPlano(p => { if (p.passo !== 'feito') p.passo = n; });
+    tab = 'inicio';
+    document.querySelectorAll('.menu button[data-tab]').forEach(b => b.dataset.tab === 'inicio' ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  // Passo 1: quem come em cada refeição
+  function passo1() {
+    const r = rascunho, dias = Plano.proximosDias(7);
+    const base = Store.get().pessoas.filter(p => p.porDefeito).map(p => p.nome);
+    const ativos = Object.values(r.slots).filter(s => s.ativo && s.pessoas.length).length;
+    ecra.innerHTML = `<div class="pag" style="gap:16px">${cabPassos(1)}
+      <section class="bloco"><h2 class="t">Quem come em cada refeição?</h2>
+        <p class="mute">Por defeito: ${esc(base.join(' e ') || 'ninguém')}. Toque numa refeição para escolher quem come, pôr sopa, ou deixá-la de fora.</p>
+        <div class="etq-sel"><button class="chip" data-p1-atalho="tudo">Todas as refeições</button><button class="chip" data-p1-atalho="jantares">Só jantares</button><button class="chip" data-p1-atalho="uma">Só o jantar de hoje</button></div>
+        ${Store.get().rotinas.length ? `<p class="mute" style="margin:0">As vossas ${Store.get().rotinas.length} rotinas já estão aplicadas. <button class="lnk" data-tab-ir="mais">Ver rotinas</button></p>` : ''}
+        ${anteriorParaRepetir() ? `<button class="btn" id="p1-repetir">↻ Repetir os pratos do plano anterior</button>` : ''}
+        <div class="etq-sel" role="group" aria-label="Sopa"><span class="rot-sopa">🥣 Sopa:</span><button class="chip" data-p1-sopa="todas">Em todas</button><button class="chip" data-p1-sopa="jantares">Aos jantares</button><button class="chip" data-p1-sopa="almocos">Aos almoços</button><button class="chip" data-p1-sopa="nenhuma">Sem sopa</button></div>
+      </section>
+      <div class="grelha-sem" role="table" aria-label="Quem come em cada refeição">
+        <div class="gs-cab" role="row"><span role="columnheader"></span><span role="columnheader">Almoço</span><span role="columnheader">Jantar</span></div>
+        ${dias.map((d, i) => { const [dn, num] = Plano.nomeDia(d).split(' '); return `<div class="gs-lin" role="row"><div class="gs-dia" role="rowheader"><small>${i === 0 ? 'Hoje' : esc(dn)}</small><b>${num}</b></div>
+          ${['almoco', 'jantar'].map(t => { const s = r.slots[chave(d, t)]; return `<button class="gs-cel ${s.ativo ? '' : 'off'}" role="cell" data-p1-quem="${chave(d, t)}" aria-label="${esc(Plano.nomeDia(d, true))}, ${NOME_REF[t]}: ${s.ativo ? esc(nomesPessoas(s.pessoas) || 'ninguém') + (s.sopa ? ', com sopa' : '') : 'não planear'}">
+            ${s.ativo ? `${s.pessoas.length ? avatares(s.pessoas) : '<span class="gs-ninguem">Ninguém</span>'}<span class="gs-info">${s.pessoas.length} ${s.pessoas.length === 1 ? 'pessoa' : 'pessoas'}${s.sopa ? ' · 🥣' : ''}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`; }).join('')}</div>`; }).join('')}
+      </div>
+      <div class="acoes" style="margin:0 16px"><button class="btn pri" id="p1-seguir" ${ativos ? '' : 'disabled'}>Continuar com ${ativos} ${ativos === 1 ? 'refeição' : 'refeições'}</button></div>
+    </div>`;
+  }
+  function quemCome(k) {
+    const r = rascunho, s = r.slots[k], [d, t] = k.split('|');
+    const { pessoas } = Store.get();
+    const base = pessoas.filter(p => p.porDefeito).map(p => p.id);
+    folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo">
+      <span class="over">${esc(Plano.nomeDia(d, true))} · ${NOME_REF[t]}</span>
+      <h2 class="t">Quem come?</h2>
+      <div class="etq-sel"><button class="chip grande" data-q-ativo="1" aria-pressed="${s.ativo}">Planear esta refeição</button><button class="chip grande" data-q-ativo="0" aria-pressed="${!s.ativo}">Não planear</button></div>
+      ${s.ativo ? `<div class="pessoas-sel">${pessoas.map(p => `<button class="pessoa-b" data-q-pessoa="${esc(p.id)}" aria-pressed="${s.pessoas.includes(p.id)}">${avatar(p.id)}<span>${esc(p.nome)}</span></button>`).join('')}</div>
+      <h3 class="t">Apetece sopa?</h3>
+      <div class="etq-sel"><button class="chip grande" data-q-sopa="1" aria-pressed="${!!s.sopa}">🥣 Com sopa</button><button class="chip grande" data-q-sopa="0" aria-pressed="${!s.sopa}">Só o prato</button></div>
+      <h3 class="t">Atalhos</h3>
+      <div class="acoes"><button class="btn" data-q="todos">Todos</button><button class="btn" data-q="base">Só ${esc(pessoas.filter(p => p.porDefeito).map(p => p.nome).join(' e ') || 'os de sempre')}</button></div>
+      <h3 class="t">Usar o mesmo (pessoas e sopa) também em</h3>
+      <div class="etq-sel"><button class="chip" data-q-copia="dia">Todo este dia</button><button class="chip" data-q-copia="tipo">Todos os ${t === 'almoco' ? 'almoços' : 'jantares'}</button><button class="chip" data-q-copia="semana">Toda a semana</button></div>
+      ` : ''}<button class="btn pri full" data-acao="fechar">Feito</button>
+    </div></div>`;
+    folha.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.qAtivo) { s.ativo = b.dataset.qAtivo === '1'; quemCome(k); }
+      else if (b.dataset.qPessoa) { const id = b.dataset.qPessoa; s.pessoas = s.pessoas.includes(id) ? s.pessoas.filter(x => x !== id) : [...s.pessoas, id]; quemCome(k); }
+      else if (b.dataset.qSopa) { s.sopa = b.dataset.qSopa === '1'; quemCome(k); }
+      else if (b.dataset.q === 'todos') { s.pessoas = pessoas.map(p => p.id); quemCome(k); }
+      else if (b.dataset.q === 'base') { s.pessoas = [...base]; quemCome(k); }
+      else if (b.dataset.qCopia) {
+        const modo = b.dataset.qCopia; let n = 0;
+        for (const [kk, ss] of Object.entries(r.slots)) {
+          const [dd, tt] = kk.split('|');
+          if (kk === k || !ss.ativo) continue;
+          if (modo === 'semana' || (modo === 'dia' && dd === d) || (modo === 'tipo' && tt === t)) { ss.pessoas = [...s.pessoas]; ss.sopa = !!s.sopa; n++; }
+        }
+        toast(`Aplicado a mais ${n} ${n === 1 ? 'refeição' : 'refeições'}`);
+      }
+      else if (b.dataset.acao === 'fechar') folha.close();
+    };
+    folha.onsubmit = null;
+    if (!folha.open) folha.showModal();
+    folha.scrollTop = 0;
+  }
+  // Passo 2: há alguma coisa a ter em conta?
+  function passo2() {
+    const r = rascunho;
+    const itens = Plano.interpretarTerEmConta(r.terEmConta, Store.get().pratos);
+    ecra.innerHTML = `<div class="pag" style="gap:18px">${cabPassos(2)}
+      <section class="bloco"><h2 class="t" style="font-size:calc(26px * var(--esc))">Há alguma coisa a ter em conta?</h2>
+        <p class="mute">Algo perto da validade, alguma coisa que vos deram, ou que já têm muito em casa.</p>
+        <label class="campo"><span class="sr">A vossa resposta</span><textarea id="p2-texto" placeholder="Ex.: a vizinha deu-nos uma abóbora e o fiambre acaba na sexta">${esc(r.terEmConta)}</textarea></label>
+        <div class="etq-sel">${['A vizinha deu-nos ', 'Acaba na sexta: ', 'Temos muito '].map(t => `<button class="chip" data-p2-ex="${esc(t)}">${esc(t.trim().replace(/:$/, ''))}…</button>`).join('')}</div>
+        <p id="p2-entendi" class="entendi" ${itens.length ? '' : 'hidden'}>Vou dar prioridade a pratos com: <b>${esc(itens.join(', ').toLowerCase())}</b></p>
+      </section>
+      <div class="acoes" style="margin:0 16px"><button class="btn" id="p2-voltar">Voltar</button><button class="btn" id="p2-nada">Nada, obrigado</button><button class="btn pri" id="p2-seguir">Fazer o plano</button></div>
+    </div>`;
+    const ta = $('#p2-texto');
+    ta.addEventListener('input', () => {
+      r.terEmConta = ta.value;
+      const it = Plano.interpretarTerEmConta(ta.value, Store.get().pratos), el = $('#p2-entendi');
+      el.hidden = !it.length;
+      el.innerHTML = `Vou dar prioridade a pratos com: <b>${esc(it.join(', ').toLowerCase())}</b>`;
+    });
+  }
+  const anteriorParaRepetir = () => { const { plano, historico } = Store.get(); return plano && plano.passo === 'feito' ? plano : historico[0] || null; };
+  function fazerPlano(repetir) {
+    const { pratos, rotinas, historico } = Store.get();
+    const r = rascunho;
+    let slots = Object.entries(r.slots).filter(([, s]) => s.ativo && s.pessoas.length).map(([k, s]) => {
+      const [data, tipo] = k.split('|'), x = { data, tipo, pessoas: [...s.pessoas], sopa: !!s.sopa };
+      for (const ro of Plano.rotinasDe(rotinas, data, tipo)) {
+        if (['peixe', 'carne', 'vegetariano'].includes(ro.acao)) x.tipoPrato = ro.acao;
+        else if (ro.acao === 'takeaway') x.estado = 'takeaway';
+        else if (ro.acao === 'prato' && pratoPorId(ro.pratoId)) x.pratoId = ro.pratoId;
+      }
+      return x;
+    }).sort((x, y) => x.data.localeCompare(y.data) || (x.tipo === 'almoco' ? -1 : 1));
+    const ant = repetir && anteriorParaRepetir();
+    if (ant) slots = Plano.repetirDe(ant, slots);
+    const plano = Plano.gerarPlano({ pratos, slots, terEmConta: r.terEmConta });
+    plano.passo = 3;
+    Store.guardarPlano(plano);
+    irPara(3);
+  }
+
+  // Cartão de uma refeição na lista do plano
+  function linhaRefeicao(r, compacta) {
+    const p = pratoPorId(r.pratoId), plano = Store.get().plano;
+    const u = p ? Plano.usa(p, plano.itens || []) : [];
+    const mae = r.estado === 'restos' && r.deId && plano.refeicoes.find(x => x.id === r.deId);
+    const estado = mae ? `Restos: ${p?.nome || ''}` : r.estado !== 'cozinhar' ? ESTADOS[r.estado] : '';
+    const filhas = plano.refeicoes.filter(x => x.estado === 'restos' && x.deId === r.id);
+    return `<li class="ref ${r.feito ? 'feita' : ''}">
+      <button class="ref-img" data-ref="${r.id}" aria-label="Abrir ${esc(NOME_REF[r.tipo])}">${r.estado === 'cozinhar' && p ? arte(p) : `<span class="ref-ic">${r.estado === 'takeaway' ? '🥡' : r.estado === 'fora' ? '🍽' : '♻'}</span>`}</button>
+      <div class="ref-txt"><span class="over">${NOME_REF[r.tipo]}${r.feito ? ' · feito' : ''}</span>
+        <b>${esc(estado || p?.nome || '—')}</b>
+        ${!estado && r.sopaId ? `<span class="sopa-l">🥣 ${esc(pratoPorId(r.sopaId)?.nome || 'Sopa')}${(() => { const a = plano.refeicoes.find(y => y.sopaId === r.sopaId); return a && a !== r ? ` <span class="mute">(feita ${a.data === r.data ? 'ao almoço' : esc(Plano.nomeDia(a.data).toLowerCase())})</span>` : ''; })()}${compacta ? '' : ` <button class="lnk" data-trocar-sopa="${r.id}">trocar sopa</button>`}</span>` : ''}
+        <span class="mute">${esc(nomesPessoas(r.pessoas))}${u.length ? ` · <span class="usa">Usa ${esc(u[0].toLowerCase())}</span>` : ''}</span>
+        ${mae ? `<span class="mute">Feito ${esc(Plano.nomeDia(mae.data).toLowerCase())} ao ${NOME_REF[mae.tipo].toLowerCase()}</span>` : ''}
+        ${filhas.length || +r.marmitas ? `<span class="extra-l">${filhas.length ? `Fazer a dobrar: dá também para ${filhas.map(x => `${esc(Plano.nomeDia(x.data).split(' ')[0])} ${NOME_REF[x.tipo].toLowerCase()}`).join(', ')}` : ''}${filhas.length && +r.marmitas ? ' · ' : ''}${+r.marmitas ? `+${r.marmitas} ${+r.marmitas === 1 ? 'marmita' : 'marmitas'}` : ''}</span>` : ''}</div>
+      ${compacta ? '' : `<button class="btn troca" data-trocar="${r.id}" aria-label="Trocar ${esc(p?.nome || '')}">Trocar</button>`}
+    </li>`;
+  }
+  function listaPlano(compacta) {
+    const plano = Store.get().plano;
+    const dias = [...new Set(plano.refeicoes.map(r => r.data))];
+    return dias.map(d => `<section class="dia"><h3 class="t">${esc(Plano.nomeDia(d, true))}${d === Plano.iso(new Date()) ? ' · hoje' : ''}</h3>
+      <ul class="refs">${plano.refeicoes.filter(r => r.data === d).map(r => linhaRefeicao(r, compacta)).join('')}</ul></section>`).join('');
+  }
+  // Passo 3: o plano, com trocas fáceis
+  function passo3() {
+    const plano = Store.get().plano;
+    ecra.innerHTML = `<div class="pag" style="gap:16px">${cabPassos(3)}
+      <div class="bloco"><h2 class="t">O vosso plano</h2><p class="mute">Toque em "Trocar" para ver 3 alternativas, ou na imagem para mudar quem come, marcar take away ou restos.${plano.itens?.length ? ` Dei prioridade a: ${esc(plano.itens.join(', ').toLowerCase())}.` : ''}</p></div>
+      <div class="plano">${listaPlano(false)}</div>
+      <div class="acoes" style="margin:0 16px"><button class="btn" id="p3-voltar">Voltar</button><button class="btn" id="p3-refazer">Fazer outro plano</button><button class="btn pri" id="p3-seguir">Está bom, continuar</button></div>
+    </div>`;
+  }
+  // Passo 4: escolher supermercado
+  function passo4() {
+    const plano = Store.get().plano;
+    ecra.innerHTML = `<div class="pag" style="gap:16px">${cabPassos(4)}
+      <section class="bloco"><h2 class="t">Onde vão às compras?</h2>
+        <div class="lojas">${Plano.LOJAS.map(l => `<button class="loja" data-loja="${l.id}" aria-pressed="${plano.loja === l.id}">${l.nome}</button>`).join('')}</div>
+        <p class="mute">Ver as promoções da semana no site de cada loja: ${Plano.LOJAS.map(l => `<a href="${l.site}" target="_blank" rel="noopener">${l.nome}</a>`).join(' · ')}</p></section>
+      <div class="acoes" style="margin:0 16px"><button class="btn" id="p4-voltar">Voltar</button></div>
+    </div>`;
+  }
+  // Passo 5: lista para ir marcando
+  function htmlLista(comPassos) {
+    const { pratos, pessoas, plano } = Store.get();
+    const itens = Plano.lista(pratos, pessoas, plano);
+    const loja = Plano.LOJAS.find(l => l.id === plano.loja);
+    const feitos = itens.filter(i => plano.marcados[i.chave]).length;
+    const custo = itens.reduce((s, i) => s + i.custo, 0);
+    let sec = '', corpo = '';
+    for (const i of itens) {
+      if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h3 class="sec t">${esc(i.seccao)}</h3><ul class="compras">`; sec = i.seccao; }
+      const m = !!plano.marcados[i.chave];
+      corpo += `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}${i.pratos.size ? `<small>${esc([...i.pratos].join(', '))}</small>` : ''}</span><b>${esc(i.texto)}</b></label>${!i.extra && loja ? `<button class="pref-b" data-pref="${esc(i.nome)}" aria-label="Produto preferido para ${esc(i.nome)}">${i.preferido ? '★' : '☆'}</button>` : ''}</li>`;
+    }
+    if (sec) corpo += '</ul>';
+    const pct = itens.length ? Math.round(feitos / itens.length * 100) : 0;
+    return `<div class="pag" style="gap:16px">${comPassos ? cabPassos(5) : '<div class="cab"><h1 class="t">Compras</h1></div>'}
+      <section class="resumo-lista"><div class="anel" style="--p:${pct}"><span>${feitos}/${itens.length}</span></div>
+        <div><span class="over">${esc(loja ? loja.nome : 'Sem loja escolhida')}</span><div class="t" style="font-size:calc(28px * var(--esc))">Cerca de ${eur(custo)}</div><span class="mute">Preços médios aproximados</span></div></section>
+      <div class="acoes" style="margin:0 16px">
+        <a class="btn" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(Plano.textoWhatsApp(itens, loja?.nome, plano.marcados))}">Enviar por WhatsApp</a>
+        ${loja ? `<a class="btn" href="${loja.site}" target="_blank" rel="noopener">Promoções ${esc(loja.nome)}</a>` : ''}
+        <button class="btn" data-ir="4">Mudar de loja</button></div>
+      <form class="add" id="f-extra"><input id="extra" placeholder="Acrescentar: detergente, fruta…" aria-label="Acrescentar à lista"><button class="btn pri">Juntar</button></form>
+      <div class="lista-c">${corpo || '<p class="vazio">Nada para comprar.</p>'}</div>
+      ${comPassos ? `<div class="acoes" style="margin:0 16px"><button class="btn" data-ir="3">Ver o plano</button><button class="btn pri" id="p5-fim">Terminar planeamento</button></div>` : ''}
+    </div>`;
+  }
+  function passo5() { ecra.innerHTML = htmlLista(true); }
+  function renderCompras() {
+    const plano = Store.get().plano;
+    if (!plano) { ecra.innerHTML = `<div class="pag"><div class="cab"><h1 class="t">Compras</h1></div><div class="bloco"><h2 class="t">Ainda não há plano</h2><p class="mute">A lista faz-se sozinha a partir do plano das refeições.</p><button class="btn pri" data-ir="1">Começar a planear</button></div></div>`; return; }
+    if (!plano.loja) { passo4(); return; }
+    ecra.innerHTML = htmlLista(false);
+  }
+
+  // Acompanhamento do que está planeado
+  function renderAcompanhamento() {
+    const { plano } = Store.get();
+    const hojeIso = Plano.iso(new Date());
+    const agora = new Date().getHours();
+    const proximas = plano.refeicoes.filter(r => !r.feito && (r.data > hojeIso || (r.data === hojeIso && (r.tipo === 'jantar' || agora < 16))));
+    const prox = proximas[0];
+    const lemb = Plano.lembretes(Store.get().pratos, plano);
+    const itens = Plano.lista(Store.get().pratos, Store.get().pessoas, plano);
+    const feitos = itens.filter(i => plano.marcados[i.chave]).length;
+    const loja = Plano.LOJAS.find(l => l.id === plano.loja);
+    const p = prox && pratoPorId(prox.pratoId);
+    const quando = prox ? `${prox.data === hojeIso ? 'Hoje' : Plano.nomeDia(prox.data, true)} ao ${prox.tipo === 'almoco' ? 'almoço' : 'jantar'}` : '';
+    ecra.innerHTML = `<div class="pag" style="gap:20px">
+      <div class="topo-ini"><span class="t" style="font-size:calc(24px * var(--esc))">Cá em casa</span><span class="pill">${esc(new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'short' }))}</span></div>
+      ${prox ? `<section class="hero${prox.estado === 'cozinhar' ? '' : ' hero-sem'}">${prox.estado === 'cozinhar' && p ? arte(p) : ''}
+        <div class="txt"><span class="over">${esc(quando)} · ${esc(nomesPessoas(prox.pessoas))}</span>
+          <h1 class="t">${esc(prox.estado === 'cozinhar' ? p?.nome : ESTADOS[prox.estado])}</h1>
+          ${prox.estado === 'cozinhar' && prox.sopaId ? `<span style="font-weight:800">🥣 Com ${esc((pratoPorId(prox.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
+          ${p && prox.estado === 'cozinhar' ? `<span class="mute" style="font-weight:700">${p.tempo ? `${p.tempo} min` : ''}${p.marmita ? ' · Dá para marmitas' : ''}</span>` : ''}
+          <div class="acoes" style="margin-top:4px"><button class="btn claro" data-feito="${prox.id}">✓ Já está feito</button>${p && prox.estado === 'cozinhar' ? `<button class="btn vidro" data-ver="${esc(p.id)}">Ver prato</button>` : ''}<button class="btn vidro" data-trocar="${prox.id}">Trocar</button></div></div></section>`
+        : `<div class="cab"><h1 class="t">Semana terminada</h1></div><div class="bloco"><p>Todas as refeições planeadas estão feitas. Bom proveito!</p></div>`}
+      ${lemb.map(l => `<div class="aviso">⏰ ${esc(l.texto)}</div>`).join('')}
+      <section class="bloco compra-prog"><div><span class="over">Compras${loja ? ` · ${esc(loja.nome)}` : ''}</span><div class="t" style="font-size:calc(22px * var(--esc))">${feitos} de ${itens.length} no carrinho</div>
+        <div class="barra"><span style="width:${itens.length ? feitos / itens.length * 100 : 0}%"></span></div></div>
+        <button class="btn" data-tab-ir="compras">Abrir lista</button></section>
+      <section class="fila"><div class="fila-cab"><h2 class="t">Esta semana</h2><span>${plano.refeicoes.filter(r => r.feito).length} de ${plano.refeicoes.length} feitas</span></div>
+        <div class="plano">${listaPlano(true)}</div></section>
+      <div class="acoes" style="margin:0 16px"><button class="btn" data-ir="3">Mudar o plano</button><button class="btn pri" id="nova-semana">Planear de novo</button></div>
+    </div>`;
+  }
+
+  // Folha de uma refeição: quem come, estado, trocar, feito
+  function abrirRefeicao(id) {
+    const plano = Store.get().plano;
+    const r = plano.refeicoes.find(x => x.id === id);
+    if (!r) return;
+    const p = pratoPorId(r.pratoId);
+    const { pessoas } = Store.get();
+    folha.innerHTML = `<div class="folha">${p ? `<div class="topo-img">${arte(p)}<button class="fechar" data-acao="fechar" aria-label="Fechar">✕</button></div>` : '<div style="height:16px"></div>'}
+      <div class="corpo">
+        <span class="over">${esc(Plano.nomeDia(r.data, true))} · ${NOME_REF[r.tipo]}</span>
+        <h2 class="t">${esc(r.estado === 'cozinhar' ? p?.nome : ESTADOS[r.estado])}</h2>
+        <h3 class="t">Quem come</h3>
+        <div class="etq-sel">${pessoas.map(x => `<button class="chip grande" data-r-pessoa="${esc(x.id)}" aria-pressed="${r.pessoas.includes(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
+        ${r.estado === 'cozinhar' ? `<h3 class="t">Sopa</h3>
+        <div class="etq-sel"><button class="chip grande" data-r-sopa="1" aria-pressed="${!!r.sopaId}">🥣 ${r.sopaId ? esc(pratoPorId(r.sopaId)?.nome || 'Com sopa') : 'Com sopa'}</button><button class="chip grande" data-r-sopa="0" aria-pressed="${!r.sopaId}">Sem sopa</button>${r.sopaId ? '<button class="btn" data-acao="trocar-sopa">Trocar sopa</button>' : ''}</div>` : ''}
+        ${r.estado === 'cozinhar' ? (() => {
+          const depois = plano.refeicoes.filter(x => x !== r && (x.data > r.data || (x.data === r.data && r.tipo === 'almoco')) && (Plano.deIso ? true : true)).filter(x => (new Date(x.data) - new Date(r.data)) / 864e5 <= 3 && (x.estado !== 'restos' || x.deId === r.id) && x.estado !== 'takeaway' && x.estado !== 'fora').slice(0, 6);
+          return `<h3 class="t">Cozinhar a dobrar</h3><p class="mute" style="margin:0">Fazer a mais e comer outra vez em:</p>
+          <div class="etq-sel">${depois.length ? depois.map(x => `<button class="chip grande" data-r-dobrar="${x.id}" aria-pressed="${x.estado === 'restos' && x.deId === r.id}">${esc(Plano.nomeDia(x.data))} · ${NOME_REF[x.tipo]}</button>`).join('') : '<span class="mute">Não há refeições nos 3 dias seguintes.</span>'}</div>
+          <h3 class="t">Marmitas</h3>
+          <div class="passo"><span>Doses a mais para levar</span><div><button data-r-marm="-1" aria-label="Menos uma marmita">−</button><output>${+r.marmitas || 0}</output><button data-r-marm="1" aria-label="Mais uma marmita">+</button></div></div>`; })() : ''}
+        <h3 class="t">Esta refeição é</h3>
+        <div class="etq-sel">${Object.entries(ESTADOS).map(([k, t]) => `<button class="chip grande" data-r-estado="${k}" aria-pressed="${r.estado === k}">${t}</button>`).join('')}</div>
+        <div class="acoes"><button class="btn" data-acao="trocar">Trocar prato</button><button class="btn ${r.feito ? '' : 'pri'}" data-acao="feito">${r.feito ? 'Desmarcar feito' : '✓ Já está feito'}</button></div>
+        <button class="btn full" data-acao="fechar">Fechar</button>
+      </div></div>`;
+    folha.onclick = e => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.acao === 'fechar') folha.close();
+      else if (t.dataset.acao === 'trocar') trocarRefeicao(id);
+      else if (t.dataset.acao === 'trocar-sopa') trocarRefeicao(id, 'sopa');
+      else if (t.dataset.rDobrar) {
+        Store.mudarPlano(pl => { const alvo = pl.refeicoes.find(y => y.id === t.dataset.rDobrar), src = pl.refeicoes.find(y => y.id === id);
+          if (alvo.estado === 'restos' && alvo.deId === id) { alvo.estado = 'cozinhar'; delete alvo.deId; }
+          else { alvo.estado = 'restos'; alvo.deId = id; alvo.pratoId = src.pratoId; } });
+        abrirRefeicao(id);
+      }
+      else if (t.dataset.rMarm) { Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === id); x.marmitas = Math.max(0, Math.min(8, (+x.marmitas || 0) + +t.dataset.rMarm)); }); abrirRefeicao(id); }
+      else if (t.dataset.rSopa) { Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === id); Plano.porSopa(Store.get().pratos, pl, x, t.dataset.rSopa === '1'); }); abrirRefeicao(id); }
+      else if (t.dataset.acao === 'feito') { marcarFeito(id); folha.close(); }
+      else if (t.dataset.rPessoa) { Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === id); const k = t.dataset.rPessoa; x.pessoas = x.pessoas.includes(k) ? x.pessoas.filter(z => z !== k) : [...x.pessoas, k]; }); abrirRefeicao(id); }
+      else if (t.dataset.rEstado) { Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === id); x.estado = t.dataset.rEstado; if (x.estado !== 'restos') delete x.deId; if (x.estado !== 'cozinhar') pl.refeicoes.forEach(y => { if (y.deId === id) { y.estado = 'cozinhar'; delete y.deId; } }); }); abrirRefeicao(id); }
+    };
+    folha.onsubmit = null;
+    if (!folha.open) folha.showModal();
+    folha.scrollTop = 0;
+  }
+  function editarPreferido(nome) {
+    const { plano, preferidos } = Store.get();
+    const loja = Plano.LOJAS.find(l => l.id === plano.loja);
+    const atual = preferidos[plano.loja]?.[nome] || '';
+    folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-pref"><div class="corpo">
+      <span class="over">Preferido no ${esc(loja?.nome || '')}</span>
+      <h2 class="t">${esc(nome)}</h2>
+      <p class="mute" style="margin:0">Que marca ou produto costumam comprar? Aparece na lista sempre que forem a este supermercado.</p>
+      <label class="campo">Produto preferido<input id="pref-txt" value="${esc(atual)}" placeholder="Ex.: marca, tamanho, a do talho"></label>
+      <div class="acoes">${atual ? '<button type="button" class="btn perigo" data-acao="limpar">Tirar</button>' : ''}<button type="button" class="btn" data-acao="fechar">Cancelar</button><button class="btn pri">Guardar</button></div>
+    </div></form>`;
+    folha.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.acao === 'fechar') folha.close(); else if (b.dataset.acao === 'limpar') { Store.definirPreferido(plano.loja, nome, ''); folha.close(); } };
+    folha.onsubmit = e => { e.preventDefault(); Store.definirPreferido(plano.loja, nome, $('#pref-txt').value.trim()); folha.close(); toast('Guardado'); };
+    if (!folha.open) folha.showModal();
+  }
+  function novaRotina() {
+    const { pessoas, pratos } = Store.get();
+    const nr = { dia: '5', refeicao: 'jantar', acao: 'peixe', pessoas: [], pratoId: '' };
+    const desenhar = () => {
+      folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-rotina"><div class="corpo">
+        <h2 class="t">Nova rotina</h2>
+        <p class="mute" style="margin:0">Uma regra que se repete todas as semanas. A app aplica-a sozinha a cada plano novo.</p>
+        <div class="duas"><label class="campo">Quando<select id="ro-dia"><option value="todos">Todos os dias</option>${[1, 2, 3, 4, 5, 6, 0].map(d => `<option value="${d}" ${String(nr.dia) === String(d) ? 'selected' : ''}>${DIAS_SEM[d]}</option>`).join('')}</select></label>
+          <label class="campo">Refeição<select id="ro-ref">${[['almoco', 'Almoço'], ['jantar', 'Jantar'], ['ambas', 'As duas']].map(([k, t]) => `<option value="${k}" ${nr.refeicao === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+        <label class="campo">O que acontece<select id="ro-acao">${Object.entries(ACOES).map(([k, t]) => `<option value="${k}" ${nr.acao === k ? 'selected' : ''}>${t.replace('…', '')}</option>`).join('')}</select></label>
+        ${nr.acao === 'pessoas' ? `<div class="pessoas-sel">${pessoas.filter(p => !p.porDefeito).map(p => `<button type="button" class="pessoa-b" data-ro-pessoa="${esc(p.id)}" aria-pressed="${nr.pessoas.includes(p.id)}">${avatar(p.id)}<span>${esc(p.nome)}</span></button>`).join('')}</div>` : ''}
+        ${nr.acao === 'prato' ? `<label class="campo">Que prato<select id="ro-prato"><option value="">Escolher…</option>${[...pratos].filter(p => !Plano.eSopa(p)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<option value="${esc(p.id)}" ${nr.pratoId === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>` : ''}
+        <div class="acoes"><button type="button" class="btn" data-acao="fechar">Cancelar</button><button class="btn pri">Guardar rotina</button></div>
+      </div></form>`;
+    };
+    desenhar();
+    folha.onchange = e => { if (!$('#ro-dia')) return; nr.dia = $('#ro-dia').value; nr.refeicao = $('#ro-ref').value; const a = $('#ro-acao').value; if ($('#ro-prato')) nr.pratoId = $('#ro-prato').value; if (a !== nr.acao) { nr.acao = a; desenhar(); } };
+    folha.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.acao === 'fechar') folha.close(); else if (b.dataset.roPessoa) { const id = b.dataset.roPessoa; nr.pessoas = nr.pessoas.includes(id) ? nr.pessoas.filter(x => x !== id) : [...nr.pessoas, id]; desenhar(); } };
+    folha.onsubmit = e => {
+      e.preventDefault();
+      if (nr.acao === 'pessoas' && !nr.pessoas.length) { toast('Escolha quem vem'); return; }
+      if (nr.acao === 'prato' && !nr.pratoId) { toast('Escolha o prato'); return; }
+      Store.guardarRotina({ dia: nr.dia, refeicao: nr.refeicao, acao: nr.acao, ...(nr.acao === 'pessoas' ? { pessoas: nr.pessoas } : {}), ...(nr.acao === 'prato' ? { pratoId: nr.pratoId } : {}) });
+      if (rascunho && passoAtual != null && passoAtual <= 2) aplicarRotinas(rascunho.slots);
+      folha.close(); toast(rascunho && passoAtual <= 2 ? 'Rotina guardada e aplicada a este plano.' : 'Rotina guardada. Vale a partir do próximo plano.');
+    };
+    if (!folha.open) folha.showModal();
+  }
+  function marcarFeito(id) {
+    let antes;
+    Store.mudarPlano(pl => { const x = pl.refeicoes.find(y => y.id === id); antes = x.feito; x.feito = !x.feito; });
+    const r = Store.get().plano.refeicoes.find(y => y.id === id);
+    if (!antes && r.estado === 'cozinhar') { Store.pontuar(r.pratoId, 1); toast('Bom proveito! ✓'); }
+  }
+  function trocarRefeicao(id, curso = 'prato') {
+    const { pratos: todos, plano } = Store.get();
+    const r = plano.refeicoes.find(x => x.id === id);
+    const campo = curso === 'sopa' ? 'sopaId' : 'pratoId';
+    const pratos = todos.filter(p => curso === 'sopa' ? Plano.eSopa(p) : !Plano.eSopa(p));
+    const alts = Plano.alternativas(todos, plano, r, curso);
+    const atual = pratoPorId(r[campo]);
+    folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo">
+      <span class="over">${esc(Plano.nomeDia(r.data, true))} · ${NOME_REF[r.tipo]}</span>
+      <h2 class="t">Trocar ${esc(atual?.nome || '')}</h2>
+      <div class="alts">${alts.map(a => `<button class="prato" data-escolher="${esc(a.p.id)}" aria-label="Escolher ${esc(a.p.nome)}">${arte(a.p)}<span class="rot"><small>${esc(a.porque)}</small><b>${esc(a.p.nome)}</b></span></button>`).join('')}</div>
+      <label class="campo">Ou escolher ${curso === 'sopa' ? 'outra sopa' : 'outro prato'}<select id="t-outro"><option value="">Escolher…</option>${[...pratos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select></label>
+      <div class="acoes"><button class="btn" data-acao="mais3">Outras 3 ideias</button><button class="btn" data-acao="fechar">Cancelar</button></div>
+    </div></div>`;
+    const escolher = novo => {
+      if (r[campo]) Store.pontuar(r[campo], -1);
+      Store.pontuar(novo, 2);
+      Store.mudarPlano(pl => {
+        const x = pl.refeicoes.find(y => y.id === id);
+        // A sopa é uma panela para várias refeições: troca-se em todas as que a partilham.
+        if (curso === 'sopa' && x.sopaId) { const velha = x.sopaId; pl.refeicoes.forEach(y => { if (y.sopaId === velha) y.sopaId = novo; }); }
+        if (curso !== 'sopa') pl.refeicoes.forEach(y => { if (y.deId === id) y.pratoId = novo; });
+        x[campo] = novo; if (curso === 'sopa') x.querSopa = true; else { x.estado = 'cozinhar'; delete x.deId; }
+      });
+      folha.close();
+      toast('Trocado');
+    };
+    folha.onclick = e => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.escolher) escolher(t.dataset.escolher);
+      else if (t.dataset.acao === 'mais3') trocarRefeicao(id, curso);
+      else if (t.dataset.acao === 'fechar') folha.close();
+    };
+    folha.onchange = e => { if (e.target.id === 't-outro' && e.target.value) escolher(e.target.value); };
+    if (!folha.open) folha.showModal();
+    folha.scrollTop = 0;
+  }
+
+  // Eventos do fluxo
+  ecra.addEventListener('click', e => {
+    const t = e.target.closest('button,a');
+    if (!t) return;
+    const r = rascunho;
+    const alterna = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+    if (t.dataset.p1Quem) quemCome(t.dataset.p1Quem);
+    else if (t.dataset.p1Atalho) {
+      const m = t.dataset.p1Atalho, hoje = chave(Plano.iso(new Date()), 'jantar');
+      for (const [k, s] of Object.entries(r.slots)) s.ativo = m === 'tudo' || (m === 'jantares' && k.endsWith('|jantar')) || (m === 'uma' && k === hoje);
+      passo1();
+    }
+    else if (t.dataset.p1Sopa) {
+      const m = t.dataset.p1Sopa;
+      for (const [k, s] of Object.entries(r.slots)) s.sopa = m === 'todas' || (m === 'jantares' && k.endsWith('|jantar')) || (m === 'almocos' && k.endsWith('|almoco'));
+      toast(m === 'nenhuma' ? 'Sem sopa' : `Sopa ${m === 'todas' ? 'em todas as refeições' : m === 'jantares' ? 'aos jantares' : 'aos almoços'}`);
+      passo1();
+    }
+    else if (t.id === 'p1-seguir') irPara(2);
+    else if (t.id === 'p1-repetir') { r.terEmConta = ''; fazerPlano(true); toast('Mesmos pratos do plano anterior'); }
+    else if (t.dataset.p2Ex) { const ta = $('#p2-texto'); ta.value = (ta.value ? ta.value.trim() + ', ' : '') + t.dataset.p2Ex; ta.dispatchEvent(new Event('input')); ta.focus(); }
+    else if (t.id === 'p2-voltar') irPara(1);
+    else if (t.id === 'p2-nada') { r.terEmConta = ''; fazerPlano(); }
+    else if (t.id === 'p2-seguir') fazerPlano();
+    else if (t.id === 'p3-voltar') { rascunho = rascunho || rascunhoDoPlano(Store.get().plano); irPara(2); }
+    else if (t.id === 'p3-refazer') { if (!rascunho) rascunho = rascunhoDoPlano(Store.get().plano); fazerPlano(); }
+    else if (t.id === 'p3-seguir') irPara(Store.get().plano.loja ? 5 : 4);
+    else if (t.dataset.loja) { Store.mudarPlano(pl => { pl.loja = t.dataset.loja; }); if (tab === 'compras') renderCompras(); else irPara(5); }
+    else if (t.id === 'p4-voltar') irPara(3);
+    else if (t.id === 'p5-fim') { Store.mudarPlano(pl => { pl.passo = 'feito'; }); passoAtual = null; rascunho = null; render(); window.scrollTo(0, 0); toast('Plano pronto. Bom apetite!'); }
+    else if (t.dataset.ir) irPara(+t.dataset.ir);
+    else if (t.dataset.trocar) trocarRefeicao(t.dataset.trocar);
+    else if (t.dataset.trocarSopa) trocarRefeicao(t.dataset.trocarSopa, 'sopa');
+    else if (t.dataset.ref) abrirRefeicao(t.dataset.ref);
+    else if (t.dataset.feito) marcarFeito(t.dataset.feito);
+    else if (t.dataset.tabIr) mudarTab(t.dataset.tabIr);
+    else if (t.dataset.pref) editarPreferido(t.dataset.pref);
+    else if (t.id === 'nova-semana') { rascunho = novoRascunho(); passoAtual = 1; render(); window.scrollTo(0, 0); }
+  });
+  ecra.addEventListener('change', e => {
+    if (e.target.dataset.p1Ativo) { rascunho.slots[e.target.dataset.p1Ativo].ativo = e.target.checked; passo1(); return; }
+    const k = e.target.dataset.marcar;
+    if (k != null) Store.mudarPlano(pl => { pl.marcados[k] = e.target.checked; });
+  });
+  ecra.addEventListener('submit', e => {
+    if (e.target.id !== 'f-extra') return;
+    e.preventDefault();
+    const v = $('#extra').value.trim();
+    if (v) Store.mudarPlano(pl => { pl.extras = [...(pl.extras || []), v]; });
+  });
+
+  /* ---------- Pratos ---------- */
+  const FILTROS = [['todos', 'Todos'], ['favoritos', '♥ Favoritos'], ['proprios', 'Os nossos'], ['epoca', 'Da época'], ['marmita', 'Marmitas'], ['peixe', 'Peixe'], ['carne', 'Carne'], ['vegetariano', 'Vegetariano'], ['sopas', '🥣 Sopas'], ['tradicional', 'Tradicionais'], ['outros', 'Outros']];
+  function passaFiltro(p) {
+    if (pesquisa && !norm(p.nome).includes(norm(pesquisa))) return false;
+    switch (filtro) {
+      case 'favoritos': return p.favorito;
+      case 'proprios': return p.proprio;
+      case 'epoca': return daEpoca(p);
+      case 'marmita': return p.marmita;
+      case 'sopas': return Plano.eSopa(p);
+      case 'tradicional': case 'outros': return p.origem === filtro;
+      case 'carne': case 'peixe': case 'vegetariano': return p.tipo === filtro;
+      default: return true;
+    }
+  }
+  function renderPratos() {
+    const { pratos } = Store.get();
+    const lista = pratos.filter(passaFiltro).sort((a, b) => (b.favorito - a.favorito) || a.nome.localeCompare(b.nome, 'pt'));
+    ecra.innerHTML = `<div class="pag" style="gap:16px">
+      <div class="cab"><h1 class="t">Pratos</h1>
+        <label class="procura"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="pesquisa" type="search" placeholder="Procurar entre ${pratos.length} pratos" value="${esc(pesquisa)}" aria-label="Procurar prato"></label>
+        <div class="chips" role="group" aria-label="Filtros">${FILTROS.map(([k, t]) => `<button class="chip" data-filtro="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>
+        <button class="btn pri full" id="novo">+ Adicionar um prato nosso</button>
+      </div>
+      ${lista.length ? `<div class="grelha">${lista.map(p => cartao(p, `${TIPOS[p.tipo]}${p.tempo ? ` · ${p.tempo} min` : ''}`)).join('')}</div>`
+        : `<p class="vazio">Nenhum prato encontrado.${filtro === 'favoritos' ? ' Abra um prato e toque em "Favorito".' : ''}</p>`}
+    </div>`;
+    const inp = $('#pesquisa');
+    inp.addEventListener('input', () => { pesquisa = inp.value; const pos = inp.selectionStart; renderPratos(); const n = $('#pesquisa'); n.focus(); n.setSelectionRange(pos, pos); });
+  }
+
+  /* ---------- Detalhe de um prato ---------- */
+  function verPrato(id) {
+    const p = Store.get().pratos.find(x => x.id === id);
+    if (!p) return;
+    let porcoes = porcoesBase();
+    const desenhar = () => {
+      const q = n => { const v = Math.round(n * 100) / 100; return v.toLocaleString('pt-PT'); };
+      // Unidades inteiras (un, dente, molho) arredondam para cima ao quarto: 0,3 un passa a ½.
+      const qu = (n, u) => {
+        if (!['un', 'dente', 'molho'].includes(u)) return q(n);
+        const r = Math.ceil(n * 4 - 1e-9) / 4, int = Math.floor(r), fr = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[r - int] || '';
+        return (int ? int + (fr ? ' ' : '') : '') + fr || '0';
+      };
+      const total = p.ingredientes.reduce((s, i) => s + custoIngrediente(i, porcoes), 0);
+      const tags = [TIPOS[p.tipo], p.proprio ? 'Nosso' : p.origem === 'tradicional' ? 'Tradicional' : 'Outros', p.tempo ? `${p.tempo} min` : '', daEpoca(p) ? 'Da época' : '', p.marmita ? 'Bom para marmitas' : ''].filter(Boolean);
+      folha.innerHTML = `<div class="folha">
+        <div class="topo-img">${arte(p)}<button class="fechar" data-acao="fechar" aria-label="Fechar">✕</button></div>
+        <div class="corpo">
+          <h2 class="t">${esc(p.nome)}</h2>
+          <div class="etiquetas">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+          <div class="passo"><span style="font-weight:800">Porções</span><div>
+            <button data-acao="menos" aria-label="Menos uma porção">−</button><output aria-live="polite">${q(porcoes)}</output><button data-acao="mais" aria-label="Mais uma porção">+</button></div></div>
+          <h3 class="t">Ingredientes</h3>
+          <ul class="ings">${p.ingredientes.map(i => `<li><span>${esc(i.nome)}</span><b>${qu(i.qtd * porcoes, i.unidade)} ${esc(i.unidade)}</b></li>`).join('')}</ul>
+          <p class="mute" style="margin:0;font-weight:700">Custo estimado: <b style="color:var(--ink)">${eur(total)}</b> (${eur(total / porcoes)} por porção). Preços médios aproximados.</p>
+          <div class="acoes"><button class="btn ${p.favorito ? 'pri' : ''}" data-acao="fav">${p.favorito ? '♥ Favorito' : '♡ Favorito'}</button><button class="btn" data-acao="editar">Editar prato</button></div>
+        </div></div>`;
+    };
+    folha.onclick = e => {
+      const a = e.target.closest('[data-acao]')?.dataset.acao;
+      if (a === 'fechar') folha.close();
+      else if (a === 'menos') { porcoes = Math.max(0.5, porcoes - 1); desenhar(); }
+      else if (a === 'mais') { porcoes += 1; desenhar(); }
+      else if (a === 'fav') { Store.alternarFavorito(p.id); Object.assign(p, Store.get().pratos.find(x => x.id === p.id)); desenhar(); }
+      else if (a === 'editar') editarPrato(p.id);
+    };
+    folha.onsubmit = null;
+    desenhar();
+    if (!folha.open) folha.showModal();
+    folha.scrollTop = 0;
+  }
+
+  /* ---------- Editar / novo prato ---------- */
+  function editarPrato(id) {
+    const orig = id && Store.get().pratos.find(p => p.id === id);
+    const p = orig ? JSON.parse(JSON.stringify(orig)) : { id: '', nome: '', origem: 'outros', tipo: 'carne', tempo: 45, marmita: false, epoca: [], ingredientes: [{ nome: '', qtd: '', unidade: 'g', seccao: SECCOES[0] }] };
+    let confirmar = false;
+    const desenhar = () => {
+      folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-prato">
+        <div class="corpo">
+          <h2 class="t">${orig ? 'Editar prato' : 'Novo prato'}</h2>
+          <label class="campo">Nome do prato<input id="p-nome" required value="${esc(p.nome)}" placeholder="Ex.: Arroz de polvo da mãe"></label>
+          <div class="duas">
+            <label class="campo">Tipo<select id="p-tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+            <label class="campo">Categoria<select id="p-origem"><option value="tradicional" ${p.origem === 'tradicional' ? 'selected' : ''}>Tradicional</option><option value="outros" ${p.origem === 'outros' ? 'selected' : ''}>Outros</option></select></label>
+          </div>
+          <label class="campo">É<select id="p-cat"><option value="prato">Prato principal</option><option value="sopa" ${p.categoria === 'sopa' ? 'selected' : ''}>Sopa</option></select></label>
+          <div class="duas">
+            <label class="campo">Tempo (minutos)<input id="p-tempo" inputmode="numeric" value="${esc(p.tempo || '')}"></label>
+            <label class="check" style="align-self:end"><input type="checkbox" id="p-marmita" ${p.marmita ? 'checked' : ''}> Bom para marmitas</label>
+          </div>
+          <div class="campo" style="font-weight:800">Meses da época <span class="mute" style="font-weight:700">(nenhum = todo o ano)</span></div>
+          <div class="meses">${MESES.map((m, n) => `<label><input type="checkbox" data-mes="${n + 1}" ${(p.epoca || []).includes(n + 1) ? 'checked' : ''}>${m}</label>`).join('')}</div>
+          <h3 class="t">Ingredientes</h3>
+          <p class="mute" style="margin:0">Quantidade para <b>uma pessoa</b>. A app multiplica pelo número de pessoas.</p>
+          ${p.ingredientes.map((x, n) => `<div class="ing">
+              <input data-i="${n}" data-k="nome" value="${esc(x.nome)}" placeholder="Ingrediente" aria-label="Ingrediente">
+              <input data-i="${n}" data-k="qtd" value="${esc(x.qtd)}" inputmode="decimal" placeholder="Qtd" aria-label="Quantidade">
+              <select data-i="${n}" data-k="unidade" aria-label="Unidade">${UNIDADES.map(u => `<option ${x.unidade === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
+              <button type="button" class="x" data-rm="${n}" aria-label="Remover ingrediente">✕</button>
+              <select class="sec-sel" data-i="${n}" data-k="seccao" aria-label="Zona do supermercado">${SECCOES.map(s => `<option ${x.seccao === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+            </div>`).join('')}
+          <button type="button" class="btn full" data-acao="add-ing">+ Ingrediente</button>
+          <div class="acoes"><button type="button" class="btn" data-acao="cancelar">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
+          ${orig ? `<button type="button" class="btn perigo full" data-acao="apagar">${confirmar ? 'Tocar outra vez para apagar' : 'Apagar prato'}</button>` : ''}
+        </div></form>`;
+    };
+    const ler = () => {
+      p.nome = $('#p-nome').value.trim();
+      p.tipo = $('#p-tipo').value;
+      p.categoria = $('#p-cat').value === 'sopa' ? 'sopa' : undefined;
+      p.origem = $('#p-origem').value;
+      p.tempo = parseInt($('#p-tempo').value, 10) || 0;
+      p.marmita = $('#p-marmita').checked;
+      p.epoca = [...folha.querySelectorAll('[data-mes]:checked')].map(el => +el.dataset.mes);
+      folha.querySelectorAll('[data-i]').forEach(el => { p.ingredientes[+el.dataset.i][el.dataset.k] = el.dataset.k === 'qtd' ? el.value.replace(',', '.') : el.value; });
+    };
+    folha.onclick = e => {
+      const t = e.target.closest('[data-acao],[data-rm]');
+      if (!t) return;
+      const a = t.dataset.acao;
+      if (a === 'add-ing') { ler(); p.ingredientes.push({ nome: '', qtd: '', unidade: 'g', seccao: SECCOES[0] }); desenhar(); }
+      else if (t.dataset.rm != null) { ler(); p.ingredientes.splice(+t.dataset.rm, 1); desenhar(); }
+      else if (a === 'cancelar') orig ? verPrato(orig.id) : folha.close();
+      else if (a === 'apagar') {
+        if (!confirmar) { ler(); confirmar = true; desenhar(); }
+        else { Store.apagarPrato(orig.id); folha.close(); toast('Prato apagado'); }
+      }
+    };
+    folha.onsubmit = e => {
+      e.preventDefault();
+      ler();
+      if (!p.nome) return;
+      p.ingredientes = p.ingredientes.filter(x => x.nome.trim()).map(x => ({ ...x, nome: x.nome.trim(), qtd: parseFloat(x.qtd) || 0 }));
+      if (!p.id) p.id = Store.uid();
+      Store.guardarPrato(p);
+      toast('Prato guardado');
+      verPrato(p.id);
+    };
+    desenhar();
+    if (!folha.open) folha.showModal();
+    folha.scrollTop = 0;
+  }
+
+  /* ---------- Mais: pessoas, definições, opinião ---------- */
+  function renderMais() {
+    const { pessoas, definicoes: d, opinioes } = Store.get();
+    const base = pessoas.filter(p => p.porDefeito);
+    const tam = [['normal', 'Normal', 18], ['grande', 'Grande', 22], ['muito', 'Muito grande', 27]];
+    const tog = (k, t) => `<label class="linha">${t}<input type="checkbox" data-def="${k}" ${d[k] ? 'checked' : ''}></label>`;
+    ecra.innerHTML = `<div class="pag" style="gap:16px">
+      <div class="cab"><h1 class="t">Mais</h1></div>
+
+      <h2 class="sub t" id="pessoas">Quem come</h2>
+      <p class="mute" style="margin:0 16px">Normalmente à mesa: <b style="color:var(--ink)">${base.map(p => esc(p.nome)).join(', ') || 'ninguém'}</b>. No plano pode juntar mais pessoas a cada refeição.</p>
+      <div class="linhas">${pessoas.map(p => `<div class="linha">
+          <span class="nome">${esc(p.nome)}</span>
+          <div class="ops">
+            <label class="check" style="min-height:44px"><input type="checkbox" data-defeito="${esc(p.id)}" ${p.porDefeito ? 'checked' : ''}> Come cá sempre</label>
+            <select data-porcao="${esc(p.id)}" aria-label="Porção de ${esc(p.nome)}">${PORCOES.map(([v, t]) => `<option value="${v}" ${+p.porcao === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            ${['pai', 'mae'].includes(p.id) ? '' : `<button class="btn perigo" style="min-height:44px" data-rm-pessoa="${esc(p.id)}">Remover</button>`}
+          </div></div>`).join('')}</div>
+      <form class="add" id="f-pessoa"><input id="nova-pessoa" placeholder="Nome de outra pessoa" aria-label="Nome de outra pessoa"><button class="btn pri">Juntar</button></form>
+
+      <h2 class="sub t" id="rotinas">Rotinas</h2>
+      <p class="mute" style="margin:0 16px">Regras de todas as semanas, por exemplo "sexta ao jantar é peixe" ou "domingo ao almoço vêm os avós".</p>
+      ${Store.get().rotinas.length ? `<div class="linhas">${Store.get().rotinas.map(ro => `<div class="linha"><span>${esc(textoRotina(ro))}</span><button class="btn perigo" style="min-height:44px" data-rm-rotina="${esc(ro.id)}">Apagar</button></div>`).join('')}</div>` : ''}
+      <div style="margin:0 16px"><button class="btn pri full" id="nova-rotina">+ Nova rotina</button></div>
+
+      <h2 class="sub t" id="definicoes">Ver e ouvir</h2>
+      <div class="tamanhos" role="group" aria-label="Tamanho da letra">${tam.map(([k, t, px]) => `<button data-letra="${k}" aria-pressed="${d.letra === k}"><span style="font-size:${px}px">Aa</span><small>${t}</small></button>`).join('')}</div>
+      <div class="linhas">${tog('botoes', 'Botões maiores')}${tog('contraste', 'Alto contraste')}${tog('escuro', 'Modo escuro')}</div>
+
+      <h2 class="sub t" id="opiniao">A vossa opinião</h2>
+      <div class="bloco">
+        <p>O que gostavam que fosse diferente? O Pedro lê tudo e vai melhorando a app.</p>
+        <form id="f-opiniao" style="display:grid;gap:10px">
+          <label class="campo">Quem escreve<select id="op-quem">${pessoas.map(p => p.nome).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
+          <label class="campo">Mensagem<textarea id="op-texto" placeholder="Ex.: queria ver as receitas com fotografias"></textarea></label>
+          <button class="btn pri">Guardar opinião</button>
+        </form>
+      </div>
+      ${opinioes.length ? `<ul class="opinioes">${opinioes.map(o => `<li><span>${esc(o.texto)}</span><small>${esc(o.quem)} · ${new Date(o.quando).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}</small></li>`).join('')}</ul>
+        <div style="margin:0 16px"><a class="btn full" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Opiniões sobre a app Cá em casa:\n' + opinioes.map(o => `- ${o.texto} (${o.quem})`).join('\n'))}">Enviar ao Pedro por WhatsApp</a></div>` : ''}
+    </div>`;
+    $('#f-pessoa').onsubmit = e => { e.preventDefault(); const n = $('#nova-pessoa').value.trim(); if (n) { Store.guardarPessoa({ nome: n }); toast(`${n} juntou-se`); } };
+    $('#f-opiniao').onsubmit = e => { e.preventDefault(); const t = $('#op-texto').value.trim(); if (t) { Store.darOpiniao(t, $('#op-quem').value); toast('Obrigado! Opinião guardada'); } };
+  }
+
+  /* ---------- Eventos ---------- */
+  ecra.addEventListener('click', e => {
+    const t = e.target.closest('button,[data-ver]');
+    if (!t) return;
+    if (t.dataset.ver) verPrato(t.dataset.ver);
+    else if (t.dataset.filtro) { filtro = t.dataset.filtro; renderPratos(); }
+    else if (t.id === 'novo') editarPrato(null);
+    else if (t.dataset.rmPessoa) Store.apagarPessoa(t.dataset.rmPessoa);
+    else if (t.dataset.rmRotina) Store.apagarRotina(t.dataset.rmRotina);
+    else if (t.id === 'nova-rotina') novaRotina();
+    else if (t.dataset.letra) Store.definir('letra', t.dataset.letra);
+  });
+  ecra.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.def) return Store.definir(t.dataset.def, t.checked);
+    const id = t.dataset.defeito || t.dataset.porcao;
+    const p = id && Store.get().pessoas.find(x => x.id === id);
+    if (!p) return;
+    if (t.dataset.defeito) Store.guardarPessoa({ ...p, porDefeito: t.checked });
+    else Store.guardarPessoa({ ...p, porcao: +t.value });
+  });
+  document.querySelector('.menu').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'mic') toast('A voz chega na fase 5. Por agora usem os botões.');
+    else if (b.dataset.tab) mudarTab(b.dataset.tab);
+  });
+  folha.addEventListener('close', () => { folha.onchange = null; folha.onsubmit = null; if (tab === 'inicio' && passoAtual === 1) passo1(); else if (tab !== 'mais') render(); });
+
+  // Re-render do ecrã quando os dados mudam, sem fechar uma folha aberta.
+  Store.onChange(() => { if (!folha.open) render(); else aplicarDefinicoes(); });
+  mudarTab('inicio');
+}

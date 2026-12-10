@@ -1,0 +1,113 @@
+// Camada de dados. Por agora guarda no próprio telemóvel (localStorage).
+// No passo 4 esta camada passa a sincronizar com o Supabase, sem mudar o resto da app.
+(function () {
+  const KEY = 'refeicoes.v1';
+
+  const PESSOAS_BASE = [
+    { id: 'pai', nome: 'Dino', porDefeito: true, porcao: 1 },
+    { id: 'mae', nome: 'Fátima', porDefeito: true, porcao: 1 },
+    { id: 'avo-colaco', nome: 'Avô Colaço', porDefeito: false, porcao: 1 },
+    { id: 'avo-neca', nome: 'Avô Neca', porDefeito: false, porcao: 1 },
+    { id: 'pedro', nome: 'Pedro', porDefeito: false, porcao: 1 },
+    { id: 'xana', nome: 'Xana', porDefeito: false, porcao: 1 },
+    { id: 'filipa', nome: 'Filipa', porDefeito: false, porcao: 1 },
+    { id: 'edgar', nome: 'Edgar', porDefeito: false, porcao: 1 },
+  ];
+
+  function load() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
+    if (!s) s = { pratos: [], pessoas: PESSOAS_BASE.map(p => ({ ...p })) };
+    // Acrescenta pratos do catálogo base que ainda não existam (por id), sem mexer nos editados.
+    if (!s.opinioes) s.opinioes = [];
+    if (!s.rotinas) s.rotinas = [];
+    if (!s.historico) s.historico = [];
+    if (!s.preferidos) s.preferidos = {};
+    // Nomes verdadeiros dos pais (antes apareciam como Pai e Mãe).
+    for (const x of s.pessoas || []) { if (x.id === 'pai' && x.nome === 'Pai') x.nome = 'Dino'; if (x.id === 'mae' && x.nome === 'Mãe') x.nome = 'Fátima'; }
+    if (!s.definicoes) s.definicoes = { letra: 'grande', contraste: false, claro: false, botoes: true };
+    // Pratos base já guardados recebem campos novos do catálogo (época, cores...), sem perder edições.
+    const base = new Map(window.PRATOS_BASE.map(p => [p.id, p]));
+    for (const p of s.pratos) {
+      const b = base.get(p.id);
+      if (b) for (const k of ['epoca', 'tempo', 'marmita', 'cor', 'categoria']) if (p[k] === undefined) p[k] = b[k];
+    }
+    const ids = new Set(s.pratos.map(p => p.id));
+    for (const p of window.PRATOS_BASE) {
+      if (!ids.has(p.id)) s.pratos.push({ ...p, ingredientes: p.ingredientes.map(x => ({ ...x })), favorito: false, proprio: false, pontos: 0 });
+    }
+    return s;
+  }
+
+  let state = load();
+  const listeners = new Set();
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* sem espaço ou bloqueado */ }
+    listeners.forEach(fn => fn(state));
+  }
+
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  window.Store = {
+    get: () => state,
+    onChange: fn => listeners.add(fn),
+    uid,
+
+    // Pratos
+    guardarPrato(prato) {
+      const idx = state.pratos.findIndex(p => p.id === prato.id);
+      if (idx >= 0) state.pratos[idx] = prato;
+      else state.pratos.push({ favorito: false, pontos: 0, ...prato, id: prato.id || uid(), proprio: true });
+      save();
+    },
+    apagarPrato(id) {
+      state.pratos = state.pratos.filter(p => p.id !== id);
+      save();
+    },
+    alternarFavorito(id) {
+      const p = state.pratos.find(p => p.id === id);
+      if (p) { p.favorito = !p.favorito; save(); }
+    },
+
+    // Plano da semana
+    guardarPlano(plano) {
+      // Um plano terminado vai para o histórico (para poder repetir), guardando os últimos 6.
+      const velho = state.plano;
+      if (velho && velho !== plano && velho.passo === 'feito' && velho.criado !== plano.criado) state.historico = [velho, ...state.historico].slice(0, 6);
+      state.plano = plano; save();
+    },
+    mudarPlano(fn) { if (state.plano) { fn(state.plano); save(); } },
+    apagarPlano() { state.plano = null; save(); },
+    pontuar(id, delta) { const p = state.pratos.find(x => x.id === id); if (p) { p.pontos = (p.pontos || 0) + delta; save(); } },
+
+    // Rotinas: regras fixas aplicadas a cada novo plano
+    guardarRotina(r) { const i = state.rotinas.findIndex(x => x.id === r.id); if (i >= 0) state.rotinas[i] = r; else state.rotinas.push({ ...r, id: uid() }); save(); },
+    apagarRotina(id) { state.rotinas = state.rotinas.filter(r => r.id !== id); save(); },
+
+    // Produto preferido de cada ingrediente, por loja
+    definirPreferido(loja, nome, texto) {
+      const m = state.preferidos[loja] || (state.preferidos[loja] = {});
+      if (texto) m[nome] = texto; else delete m[nome];
+      save();
+    },
+
+    // Opiniões para o Pedro
+    darOpiniao(texto, quem) { state.opinioes.unshift({ id: uid(), texto, quem, quando: new Date().toISOString(), estado: 'nova' }); save(); },
+
+    // Definições
+    definir(chave, valor) { state.definicoes[chave] = valor; save(); },
+
+    // Pessoas
+    guardarPessoa(pessoa) {
+      const idx = state.pessoas.findIndex(p => p.id === pessoa.id);
+      if (idx >= 0) state.pessoas[idx] = pessoa;
+      else state.pessoas.push({ porDefeito: false, porcao: 1, ...pessoa, id: uid() });
+      save();
+    },
+    apagarPessoa(id) {
+      state.pessoas = state.pessoas.filter(p => p.id !== id);
+      save();
+    },
+  };
+})();

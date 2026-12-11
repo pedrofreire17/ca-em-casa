@@ -1,7 +1,7 @@
 # Partilha entre dois telemóveis: A (Pedro, computador) cria a casa, B (Fátima, telemóvel) entra pelo link.
 from playwright.sync_api import sync_playwright
 import os
-U=os.environ.get('URL','http://localhost:8765/index.html')
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0')
 errs=[]
 def nova(b,w,h):
     c=b.new_context(viewport={'width':w,'height':h}); pg=c.new_page()
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     print('A estado:', A.locator('.fam-estado').inner_text())
     A.screenshot(path='x_d2_partilhar.png')
     link=A.evaluate('Sync.link()'); print('link ok:', 'casa=' in link)
-    B.goto(U.replace('index.html','')+'index.html'+link[link.index('#'):]); B.wait_for_timeout(1500)
+    B.goto(U.split('?')[0]+'?guia=0'+link[link.index('#'):]); B.wait_for_timeout(1500)
     B.screenshot(path='x_m1_convite.png')
     B.click('[data-sou=mae]'); B.wait_for_timeout(2000)
     print('B hash limpo:', 'casa=' not in B.url)

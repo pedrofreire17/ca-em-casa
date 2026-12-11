@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-U='http://localhost:8765/index.html'
+U='http://localhost:8765/index.html?guia=0'
 errs=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
@@ -44,7 +44,7 @@ with sync_playwright() as p:
         alls=' '.join(txt)
         print('lista tem ingredientes de sopa:', any(k in alls for k in ['Couve galega','Abóbora','Feijão encarnado','Espinafres','Massa para sopa','Courgette']))
         pg.click('#p5-fim'); pg.wait_for_timeout(300)
-        print('hero:', pg.locator('.hero .txt').inner_text().replace('\n',' | ')[:160])
+        print('hero:', pg.locator('.hoje-c').first.inner_text().replace('\n',' | ')[:160])
         pg.screenshot(path=pre+'5_inicio.png')
         print('hscroll', pg.evaluate('document.documentElement.scrollWidth'), w)
         pg.click('[data-tab=pratos]'); pg.click('[data-vista=todos]'); pg.click('[data-tipo-c=sopas]'); pg.wait_for_timeout(200)

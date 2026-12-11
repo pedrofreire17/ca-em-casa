@@ -1,7 +1,7 @@
 # Custos: escala €/€€/€€€, custo por refeição/dia/plano, orçamento, custo escrito à mão.
 from playwright.sync_api import sync_playwright
 import os
-U=os.environ.get('URL','http://localhost:8765/index.html')
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0')
 errs=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
@@ -9,7 +9,7 @@ with sync_playwright() as p:
         pg=b.new_page(viewport={'width':w,'height':h})
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("Store.definir('avancado', true)"); pg.wait_for_timeout(100)
         pg.click('#p1-seguir'); pg.wait_for_timeout(200); pg.click('#p2-seguir'); pg.wait_for_timeout(300)
         print('total:', pg.locator('.custo-total').inner_text(), '| nums:', pg.locator('.custos-num').inner_text().replace('\n',' '))
         print('dias c/ custo:', pg.locator('.dia-custo').count(), '| linhas c/ custo:', pg.locator('.custo-l').count(), '| exemplo:', pg.locator('.custo-l').first.inner_text())

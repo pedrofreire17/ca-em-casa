@@ -1,8 +1,8 @@
 from playwright.sync_api import sync_playwright
-U='http://localhost:8765/index.html'
+U='http://localhost:8765/index.html?guia=0'
 errs=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'))
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     for w,h,pre in [(390,844,'v_m'),(1440,900,'v_d')]:
         pg=b.new_page(viewport={'width':w,'height':h})
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -24,11 +24,11 @@ with sync_playwright() as p:
         pg.click('#p3-seguir'); pg.locator('[data-loja]').first.click(); pg.wait_for_timeout(300)
         print('resumo:', pg.locator('.resumo-lista').inner_text().replace('\n',' | '))
         pg.click('#p5-fim'); pg.wait_for_timeout(300)
-        print('hero:', pg.locator('.hero .txt').inner_text().replace('\n',' | ')[:150])
+        print('hero:', pg.locator('.hoje-c').first.inner_text().replace('\n',' | ')[:150])
         pg.screenshot(path=pre+'2_hero.png')
         # voz (texto)
         def voz(t):
-            if not pg.evaluate("document.getElementById('folha').open"): pg.click('#mic'); pg.wait_for_timeout(150)
+            if not pg.evaluate("document.getElementById('folha').open"): pg.evaluate("document.getElementById('mic').hidden=false"); pg.click('#mic'); pg.wait_for_timeout(150)
             pg.fill('#voz-txt', t); pg.click('#f-voz .btn.pri'); pg.wait_for_timeout(250)
             r = pg.locator('.voz-resp').inner_text() if pg.locator('.voz-resp').count() else ('TOAST: '+pg.locator('.toast').inner_text().replace('\n',' '))
             return r

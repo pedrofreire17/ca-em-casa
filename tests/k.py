@@ -1,7 +1,7 @@
 # Compras sempre iguais ao Início: sem plano, a planear de novo, plano passado => lista vazia.
 from playwright.sync_api import sync_playwright
 import os
-U=os.environ.get('URL','http://localhost:8765/index.html')
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0')
 errs=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
@@ -20,7 +20,7 @@ with sync_playwright() as p:
         pg.click('#p5-fim'); pg.wait_for_timeout(300)
         print('plano feito:', comp())
         pg.click('.menu [data-tab=inicio]'); pg.wait_for_timeout(200)
-        pg.click('#nova-semana'); pg.wait_for_timeout(300)
+        pg.click('#ver-semana'); pg.wait_for_timeout(200); pg.click('#nova-semana'); pg.wait_for_timeout(300)
         print('a planear nova semana:', comp())
         pg.screenshot(path=pre+'1_vazia.png')
         pg.click('#compras-planear'); pg.wait_for_timeout(200); print('continua no passo 1:', pg.locator('#p1-seguir').count())

@@ -1,13 +1,13 @@
 from playwright.sync_api import sync_playwright
-U='http://localhost:8765/index.html'
+U='http://localhost:8765/index.html?guia=0'
 errs=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'))
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     for w,h,pre in [(390,844,'r_m'),(1440,900,'r_d')]:
         pg=b.new_page(viewport={'width':w,'height':h})
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("Store.definir('avancado', true)"); pg.wait_for_timeout(100)
         # rotinas
         pg.click('[data-tab=mais]'); pg.click('#nova-rotina'); pg.wait_for_timeout(150)
         pg.select_option('#ro-dia','5'); pg.select_option('#ro-ref','jantar'); pg.select_option('#ro-acao','peixe'); pg.wait_for_timeout(100)
@@ -41,7 +41,7 @@ with sync_playwright() as p:
         print('wa tem pref:', 'Riberalves' in pg.locator('a[href^="https://wa.me"]').get_attribute('href').replace('%20',' '))
         pg.screenshot(path=pre+'5_lista.png', full_page=True)
         pg.click('#p5-fim'); pg.wait_for_timeout(200)
-        pg.click('#nova-semana'); pg.wait_for_timeout(200)
+        pg.click('#ver-semana'); pg.wait_for_timeout(200); pg.click('#nova-semana'); pg.wait_for_timeout(200)
         pg.click('.mais-op summary'); print('repetir btn:', pg.locator('#p1-repetir').count())
         pg.click('#p1-repetir'); pg.wait_for_timeout(300)
         pl2=pg.evaluate("JSON.parse(localStorage.getItem('refeicoes.v1')).plano.refeicoes.map(r=>r.pratoId)")

@@ -15,6 +15,8 @@
 
   // Visual "profissional" (aprovado pelo Pedro, 2026-12-11; o antigo ainda abre com ?visual=antigo): ícones desenhados em vez de emojis
   // e pratos com ícone por tipo de comida.
+  // Modo avançado (só no telemóvel de quem organiza): rotinas, hábitos, orçamento, marmitas, cozinhar a dobrar.
+  const avancado = () => !!Store.get().definicoes.avancado;
   const pro = () => document.documentElement.dataset.visual === 'pro';
   // Ícones de linha (vários desenhos da biblioteca Lucide, licença ISC).
   const P_IC = {
@@ -22,6 +24,9 @@
     takeaway: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
     restos: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>',
     fora: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    ajuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+    carrinho: '<path d="M3 4h2.5l2.2 11h11l2-8H6.4"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
+    calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     brilho: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
     relogio: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 4 3 6M19 4l2 2"/>',
     frango: '<path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/>',
@@ -110,6 +115,7 @@
 
   /* ---------- Navegação ---------- */
   function mudarTab(t, inicial) {
+    if (modoLoja && t !== 'compras') { modoLoja = false; document.documentElement.classList.remove('em-loja'); ligarEcra(false); }
     tab = t;
     document.querySelectorAll('.menu button[data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     render();
@@ -262,7 +268,7 @@
       <section class="bloco"><h2 class="t">Quem come?</h2>
         <p class="mute" style="margin:0">Os de sempre: <b style="color:var(--ink)">${esc(base.map(p => p.nome).join(', ').replace(/, ([^,]*)$/, ' e $1') || 'ninguém')}</b>. Para juntar ou tirar alguém, toque na pessoa e depois nas refeições.</p>
         <div class="quem-pessoas" role="group" aria-label="Escolher uma pessoa para marcar">${pessoas.map(p => `<button class="qp ${p.porDefeito ? 'sempre' : ''}" data-p1-pintar="${esc(p.id)}" aria-pressed="${pintar === p.id}">${avatar(p.id)}<span class="qp-n">${esc(p.nome)}</span><small>${nVezes(p.id)} ${nVezes(p.id) === 1 ? 'refeição' : 'refeições'}</small></button>`).join('')}</div>
-        ${Store.get().rotinas.length ? `<p class="mute" style="margin:0">${Store.get().rotinas.length === 1 ? 'A vossa rotina já está aplicada' : `As vossas ${Store.get().rotinas.length} rotinas já estão aplicadas`}. <button class="lnk" data-tab-ir="mais">Ver rotinas</button></p>` : ''}
+        ${Store.get().rotinas.length && avancado() ? `<p class="mute" style="margin:0">${Store.get().rotinas.length === 1 ? 'A vossa rotina já está aplicada' : `As vossas ${Store.get().rotinas.length} rotinas já estão aplicadas`}. <button class="lnk" data-tab-ir="mais">Ver rotinas</button></p>` : ''}
       </section>
       ${pp ? `<section class="pintar" aria-live="polite">${avatar(pp.id)}<div><b>A marcar ${esc(pp.nome)}</b><span>Toque nas refeições em que ${esc(pp.nome)} come.</span></div>
         <div class="pintar-at"><button class="chip" data-p1-todas="todas">Todas</button><button class="chip" data-p1-todas="almocos">Almoços</button><button class="chip" data-p1-todas="jantares">Jantares</button><button class="chip" data-p1-todas="fds">Fim de semana</button><button class="chip" data-p1-todas="nenhuma">Nenhuma</button></div>
@@ -348,7 +354,33 @@
     });
   }
   const anteriorParaRepetir = () => { const { plano, historico } = Store.get(); return plano && plano.passo === 'feito' ? plano : historico[0] || null; };
-  function fazerPlano(repetir) {
+  // Pergunta antes de apagar ou substituir alguma coisa. Devolve uma promessa: true = sim.
+  function confirmar(titulo, texto, sim = 'Sim, continuar', nao = 'Não, deixar como está') {
+    return new Promise(res => {
+      let feito = false;
+      const acabar = v => { if (feito) return; feito = true; folha.removeEventListener('close', aoFechar); if (folha.open) folha.close(); res(v); };
+      const aoFechar = () => acabar(false);
+      folha.innerHTML = `<div class="folha" style="padding-top:20px" role="alertdialog" aria-labelledby="cf-t"><div class="corpo">
+        <h2 class="t" id="cf-t" style="font-size:calc(24px * var(--esc))">${esc(titulo)}</h2><p style="margin:0">${esc(texto)}</p>
+        <div class="acoes"><button type="button" class="btn" data-cf="0">${esc(nao)}</button><button type="button" class="btn pri perigo-pri" data-cf="1">${esc(sim)}</button></div></div></div>`;
+      folha.onclick = e => { const b = e.target.closest('[data-cf]'); if (b) acabar(b.dataset.cf === '1'); };
+      folha.addEventListener('close', aoFechar);
+      abrirFolha();
+    });
+  }
+  // O plano atual tem coisas que se perdem se for substituído?
+  function planoComValor() {
+    const pl = Store.get().plano; if (!pl) return false;
+    const hoje = Plano.iso(new Date());
+    if (pl.refeicoes.every(r => r.data < hoje)) return false;
+    return pl.passo === 'feito' || Object.values(pl.marcados || {}).some(Boolean) || (pl.extras || []).length > 0 || pl.refeicoes.some(r => r.feito);
+  }
+  function fazerPlano(repetir, confirmado) {
+    if (!confirmado && planoComValor()) {
+      confirmar('Substituir o plano atual?', 'O plano que está em uso e a lista de compras (com o que já está marcado) vão ser trocados pelo plano novo.', 'Sim, fazer o novo', 'Não, manter o atual')
+        .then(ok => { if (ok) fazerPlano(repetir, true); });
+      return;
+    }
     const { pratos, rotinas, historico } = Store.get();
     const r = rascunho;
     let slots = slotsEscolhidos(r).filter(([, s]) => s.ativo && s.pessoas.length).map(([k, s]) => {
@@ -416,7 +448,7 @@
         <div><dt>Por pessoa e refeição</dt><dd>${eur(C.porDose)}</dd></div>
       </dl>
       ${passa && caros ? `<p class="mute" style="margin:0">Para baixar: ${caros === 1 ? 'há 1 prato' : `há ${caros} pratos`} €€€. Em "Trocar" aparece uma ideia mais em conta.</p>` : ''}
-      <form class="orc-f" id="f-orc"><label class="campo">Orçamento por semana (€)<input id="orc" type="number" min="0" step="5" inputmode="decimal" value="${orc || ''}" placeholder="Ex.: 80"></label><button class="btn">${orc ? 'Mudar' : 'Guardar'}</button></form>
+      ${avancado() ? `<form class="orc-f" id="f-orc"><label class="campo">Orçamento por semana (€)<input id="orc" type="number" min="0" step="5" inputmode="decimal" value="${orc || ''}" placeholder="Ex.: 80"></label><button class="btn">${orc ? 'Mudar' : 'Guardar'}</button></form>` : ''}
     </section>`;
   }
   // Passo 3: o plano, com trocas fáceis
@@ -457,6 +489,7 @@
     return `<div class="pag" style="gap:16px">${comPassos ? cabPassos(5) : '<div class="cab"><h1 class="t">Compras</h1></div>'}
       <section class="resumo-lista"><div class="anel" style="--p:${pct}"><span>${feitos}/${itens.length}</span></div>
         <div><span class="over">${esc(loja ? loja.nome : 'Sem loja escolhida')}</span><div class="t" style="font-size:calc(28px * var(--esc))">Cerca de ${eur(custo)}</div><span class="mute">Preços médios aproximados</span>${(() => { const ta = plano.refeicoes.filter(r => r.estado === 'takeaway').reduce((t, r) => t + (+restPorId(r.restauranteId)?.custo || 0), 0); return ta ? `<br><span class="mute">Mais ${eur(ta)} em take away</span>` : ''; })()}</div></section>
+      <div style="margin:0 16px"><button class="btn pri full modo-loja-b" id="modo-loja">${ic('carrinho', '🛒')} Estou na loja: modo loja</button></div>
       <div class="acoes" style="margin:0 16px">
         <a class="btn" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(Plano.textoWhatsApp(itens, loja?.nome, plano.marcados))}">Enviar por WhatsApp</a>
         ${loja ? `<a class="btn" href="${loja.site}" target="_blank" rel="noopener">Promoções ${esc(loja.nome)}</a>` : ''}
@@ -466,7 +499,34 @@
       ${comPassos ? `<div class="acoes" style="margin:0 16px"><button class="btn" data-ir="4">← Voltar</button><button class="btn" data-ir="3">Ver o plano</button><button class="btn pri" id="p5-fim">Terminar planeamento</button></div>` : ''}
     </div>`;
   }
-  function passo5() { ecra.innerHTML = htmlLista(true); }
+  // Modo loja: só a lista, letra muito grande, ecrã sempre ligado; o que já está no carrinho vai para o fundo.
+  let modoLoja = false, trinco = null;
+  async function ligarEcra(ligar) {
+    try {
+      if (ligar && 'wakeLock' in navigator && !trinco) { trinco = await navigator.wakeLock.request('screen'); trinco.addEventListener('release', () => { trinco = null; }); }
+      if (!ligar && trinco) { await trinco.release(); trinco = null; }
+    } catch (e) { /* o telemóvel não deixou; a lista funciona na mesma */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (modoLoja && document.visibilityState === 'visible') ligarEcra(true); });
+  function htmlModoLoja() {
+    const { pratos, pessoas, plano } = Store.get();
+    const itens = Plano.lista(pratos, pessoas, plano);
+    const falta = itens.filter(i => !plano.marcados[i.chave]), ja = itens.filter(i => plano.marcados[i.chave]);
+    const loja = Plano.LOJAS.find(l => l.id === plano.loja);
+    const li = i => { const m = !!plano.marcados[i.chave]; return `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}</span><b>${esc(i.texto)}</b></label></li>`; };
+    let sec = '', corpo = '';
+    for (const i of falta) { if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h3 class="sec t">${esc(i.seccao)}</h3><ul class="compras loja-l">`; sec = i.seccao; } corpo += li(i); }
+    if (sec) corpo += '</ul>';
+    return `<div class="pag modo-loja" style="gap:14px">
+      <div class="loja-topo"><div><span class="over">${esc(loja ? loja.nome : 'Compras')}</span><div class="t loja-conta">${falta.length ? `Faltam ${falta.length}` : 'Está tudo!'}</div><span class="mute">${ja.length} de ${itens.length} no carrinho${trinco ? ' · ecrã sempre ligado' : ''}</span></div>
+        <button class="btn" id="sair-loja">Sair</button></div>
+      <div class="lista-c">${corpo || '<p class="vazio" style="font-size:calc(22px * var(--esc))">Já têm tudo. Boas compras!</p>'}
+      ${ja.length ? `<h3 class="sec t">Já no carrinho (${ja.length})</h3><ul class="compras loja-l ja">${ja.map(li).join('')}</ul>` : ''}</div>
+    </div>`;
+  }
+  function entrarModoLoja() { modoLoja = true; document.documentElement.classList.add('em-loja'); ligarEcra(true).then(() => render()); render(); window.scrollTo(0, 0); }
+  function sairModoLoja() { modoLoja = false; document.documentElement.classList.remove('em-loja'); ligarEcra(false); render(); window.scrollTo(0, 0); }
+  function passo5() { ecra.innerHTML = modoLoja ? htmlModoLoja() : htmlLista(true); }
   function renderCompras() {
     const plano = Store.get().plano;
     // A lista é sempre a do plano que está no Início: a planear de novo, sem plano ou com o plano já passado, fica vazia.
@@ -480,40 +540,54 @@
       return;
     }
     if (!plano.loja) { passo4(); return; }
-    ecra.innerHTML = htmlLista(false);
+    ecra.innerHTML = modoLoja ? htmlModoLoja() : htmlLista(false);
   }
 
-  // Acompanhamento do que está planeado
+  // Acompanhamento: o ecrã "Hoje", simples. Almoço e jantar de hoje em letra grande; o resto a um toque.
+  let verSemana = false;
+  function cartaoHoje(r, titulo) {
+    const p = pratoPorId(r.pratoId), plano = Store.get().plano;
+    const mae = r.estado === 'restos' && r.deId && plano.refeicoes.find(x => x.id === r.deId);
+    const rest = r.estado === 'takeaway' && restPorId(r.restauranteId);
+    const nome = r.estado === 'cozinhar' || r.estado === 'restos' ? (p?.nome || '—') : ESTADOS[r.estado];
+    return `<section class="hoje-c ${r.feito ? 'feita' : ''}" aria-label="${esc(titulo)}">
+      <button class="hoje-img" data-ref="${r.id}" aria-label="Abrir ${esc(titulo)}">${(r.estado === 'cozinhar' || r.estado === 'restos') && p ? arte(p) : `<span class="ref-ic">${r.estado === 'takeaway' ? ic('takeaway', '🥡') : ic('fora', '🍽')}</span>`}</button>
+      <div class="hoje-txt">
+        <span class="over">${esc(titulo)}${r.feito ? ' · feito' : ''}</span>
+        <h2 class="t">${r.estado === 'restos' ? 'Restos: ' : ''}${esc(nome)}</h2>
+        ${r.sopaId && r.estado !== 'takeaway' && r.estado !== 'fora' ? `<span class="hoje-l">${ic('sopa', '🥣', 'mini')} Com ${esc((pratoPorId(r.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
+        ${mae ? `<span class="hoje-l mute">Do ${NOME_REF[mae.tipo].toLowerCase()} ${mae.data === Plano.iso(new Date()) ? 'de hoje' : `de ${esc(Plano.nomeDia(mae.data, true).toLowerCase())}`}</span>` : ''}
+        ${rest ? `<span class="hoje-l">${esc(rest.nome)}${rest.pedido ? ` · ${esc(rest.pedido)}` : ''}</span>` : r.estado === 'takeaway' ? `<button class="btn" data-ref="${r.id}">Escolher o restaurante</button>` : ''}
+        <span class="hoje-l mute">${esc(nomesPessoas(r.pessoas))}</span>
+        <div class="acoes">${r.feito ? `<button class="btn" data-feito="${r.id}">Afinal ainda não</button>` : `<button class="btn pri" data-feito="${r.id}">✓ Já está feito</button>`}<button class="btn" data-trocar="${r.id}">Trocar</button>${rest ? botoesEncomenda(rest) : ''}</div>
+      </div></section>`;
+  }
   function renderAcompanhamento() {
     const { plano } = Store.get();
-    const hojeIso = Plano.iso(new Date());
-    const agora = new Date().getHours();
-    const proximas = plano.refeicoes.filter(r => !r.feito && (r.data > hojeIso || (r.data === hojeIso && (r.tipo === 'jantar' || agora < 16))));
-    const prox = proximas[0];
+    const hoje = new Date(), hojeIso = Plano.iso(hoje);
+    const amanhaIso = Plano.iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1));
+    const deHoje = plano.refeicoes.filter(r => r.data === hojeIso).sort((x, y) => (x.tipo === 'almoco' ? -1 : 1));
+    const deAmanha = plano.refeicoes.filter(r => r.data === amanhaIso).sort((x, y) => (x.tipo === 'almoco' ? -1 : 1));
+    const prox = plano.refeicoes.filter(r => !r.feito && r.data > hojeIso)[0];
     const lemb = Plano.lembretes(Store.get().pratos, plano);
     const itens = Plano.lista(Store.get().pratos, Store.get().pessoas, plano);
     const feitos = itens.filter(i => plano.marcados[i.chave]).length;
-    const loja = Plano.LOJAS.find(l => l.id === plano.loja);
-    const p = prox && pratoPorId(prox.pratoId);
-    const quando = prox ? `${prox.data === hojeIso ? 'Hoje' : Plano.nomeDia(prox.data, true)} ao ${prox.tipo === 'almoco' ? 'almoço' : 'jantar'}` : '';
-    ecra.innerHTML = `<div class="pag" style="gap:20px">
-      <div class="topo-ini"><span class="t" style="font-size:calc(24px * var(--esc))">Cá em casa</span><span class="pill">${esc(new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'short' }))}</span></div>
-      ${prox ? `<section class="hero${prox.estado === 'cozinhar' ? '' : ' hero-sem'}">${prox.estado === 'cozinhar' && p ? arte(p) : ''}
-        <div class="txt"><span class="over">${esc(quando)} · ${esc(nomesPessoas(prox.pessoas))}</span>
-          <h1 class="t">${prox.estado === 'takeaway' ? ic('takeaway', '🥡 ') : ''}${esc(prox.estado === 'cozinhar' ? p?.nome : ESTADOS[prox.estado])}</h1>
-          ${prox.estado === 'cozinhar' && prox.sopaId ? `<span style="font-weight:800">${ic('sopa', '🥣', 'mini')} Com ${esc((pratoPorId(prox.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
-          ${p && prox.estado === 'cozinhar' ? `<span class="mute" style="font-weight:700">${p.tempo ? `${p.tempo} min` : ''}${p.marmita ? ' · Dá para marmitas' : ''}</span>` : ''}
-          ${prox.estado === 'takeaway' ? (() => { const rest = restPorId(prox.restauranteId); return rest ? `<span style="font-weight:800">${esc(rest.nome)}${rest.pedido ? ` · ${esc(rest.pedido)}` : ''}</span><div class="acoes">${botoesEncomenda(rest)}</div>` : `<button class="btn" data-ref="${prox.id}">Escolher o restaurante</button>`; })() : ''}
-          <div class="acoes" style="margin-top:4px"><button class="btn claro" data-feito="${prox.id}">✓ Já está feito</button>${p && prox.estado === 'cozinhar' ? `<button class="btn vidro" data-ver="${esc(p.id)}">Ver prato</button>` : ''}<button class="btn vidro" data-trocar="${prox.id}">Trocar</button></div></div></section>`
-        : `<div class="cab"><h1 class="t">Semana terminada</h1></div><div class="bloco"><p>Todas as refeições planeadas estão feitas. Bom proveito!</p></div>`}
+    const nomeR = r => r.estado === 'cozinhar' || r.estado === 'restos' ? (pratoPorId(r.pratoId)?.nome || '—') : ESTADOS[r.estado];
+    const acabou = !plano.refeicoes.some(r => r.data >= hojeIso && !r.feito);
+    ecra.innerHTML = `<div class="pag" style="gap:18px">
+      <div class="topo-ini"><div><span class="over">${esc(hoje.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1 class="t hoje-t">Hoje</h1></div><button class="btn ajuda-b" id="ajuda" aria-label="Ajuda">${ic('ajuda', '?')} Ajuda</button></div>
+      ${deHoje.length ? deHoje.map(r => cartaoHoje(r, NOME_REF[r.tipo])).join('')
+        : acabou ? `<div class="bloco"><h2 class="t">O plano acabou</h2><p class="mute">Todas as refeições planeadas já passaram. Façam o plano dos próximos dias.</p><button class="btn pri" id="nova-semana">Planear os próximos dias</button></div>`
+        : `<div class="bloco"><h2 class="t">Hoje não há refeições planeadas</h2>${prox ? `<p class="mute">A próxima é ${esc(Plano.nomeDia(prox.data, true).toLowerCase())} ao ${NOME_REF[prox.tipo].toLowerCase()}: <b style="color:var(--ink)">${esc(nomeR(prox))}</b>.</p>` : ''}</div>`}
       ${lemb.map(l => `<div class="aviso">${ic('relogio', '⏰')} ${esc(l.texto)}</div>`).join('')}
-      <section class="bloco compra-prog"><div><span class="over">Compras${loja ? ` · ${esc(loja.nome)}` : ''}</span><div class="t" style="font-size:calc(22px * var(--esc))">${feitos} de ${itens.length} no carrinho</div>
-        <div class="barra"><span style="width:${itens.length ? feitos / itens.length * 100 : 0}%"></span></div></div>
-        <button class="btn" data-tab-ir="compras">Abrir lista</button></section>
-      ${htmlCustos()}
-      <section class="fila"><div class="fila-cab"><h2 class="t">Esta semana</h2><span>${plano.refeicoes.filter(r => r.feito).length} de ${plano.refeicoes.length} feitas</span></div>
-        <div class="plano">${listaPlano(true)}</div></section>
-      <div class="acoes" style="margin:0 16px"><button class="btn" data-ir="3">Mudar o plano</button><button class="btn pri" id="nova-semana">Planear de novo</button></div>
+      ${deAmanha.length ? `<p class="amanha"><span class="over">Amanhã</span> ${deAmanha.map(r => `${NOME_REF[r.tipo]}: <b>${esc(nomeR(r))}</b>`).join(' · ')}</p>` : ''}
+      <div class="atalhos">
+        <button class="atalho" data-tab-ir="compras">${ic('carrinho', '🛒')}<span><b>Lista de compras</b><small>${feitos} de ${itens.length} no carrinho</small></span></button>
+        <button class="atalho" id="ver-semana" aria-expanded="${verSemana}">${ic('calendario', '📅')}<span><b>${verSemana ? 'Esconder a semana' : 'Ver a semana toda'}</b><small>${plano.refeicoes.filter(r => r.feito).length} de ${plano.refeicoes.length} refeições feitas</small></span></button>
+      </div>
+      ${verSemana ? `${htmlCustos()}
+      <section class="fila"><div class="fila-cab"><h2 class="t">A semana</h2></div><div class="plano">${listaPlano(true)}</div></section>
+      <div class="acoes" style="margin:0 16px"><button class="btn" data-ir="3">Mudar o plano</button><button class="btn pri" id="nova-semana">Planear de novo</button></div>` : ''}
     </div>`;
   }
 
@@ -532,7 +606,7 @@
         <div class="etq-sel">${pessoas.map(x => `<button class="chip grande" data-r-pessoa="${esc(x.id)}" aria-pressed="${r.pessoas.includes(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
         ${r.estado === 'cozinhar' ? `<h3 class="t">Sopa</h3>
         <div class="etq-sel"><button class="chip grande" data-r-sopa="1" aria-pressed="${!!r.sopaId}">${ic('sopa', '🥣', 'mini')} ${r.sopaId ? esc(pratoPorId(r.sopaId)?.nome || 'Com sopa') : 'Com sopa'}</button><button class="chip grande" data-r-sopa="0" aria-pressed="${!r.sopaId}">Sem sopa</button>${r.sopaId ? '<button class="btn" data-acao="trocar-sopa">Trocar sopa</button>' : ''}</div>` : ''}
-        ${r.estado === 'cozinhar' ? (() => {
+        ${r.estado === 'cozinhar' && avancado() ? (() => {
           const depois = plano.refeicoes.filter(x => x !== r && (x.data > r.data || (x.data === r.data && r.tipo === 'almoco')) && (Plano.deIso ? true : true)).filter(x => (new Date(x.data) - new Date(r.data)) / 864e5 <= 3 && (x.estado !== 'restos' || x.deId === r.id) && x.estado !== 'takeaway' && x.estado !== 'fora').slice(0, 6);
           return `<h3 class="t">Cozinhar a dobrar</h3><p class="mute" style="margin:0">Fazer a mais e comer outra vez em:</p>
           <div class="etq-sel">${depois.length ? depois.map(x => `<button class="chip grande" data-r-dobrar="${x.id}" aria-pressed="${x.estado === 'restos' && x.deId === r.id}">${esc(Plano.nomeDia(x.data))} · ${NOME_REF[x.tipo]}</button>`).join('') : '<span class="mute">Não há refeições nos 3 dias seguintes.</span>'}</div>
@@ -850,7 +924,7 @@
     else if (t.id === 'p2-seguir') fazerPlano();
     else if (t.id === 'compras-planear') { const pl = Store.get().plano; if (!(passoAtual != null && passoAtual <= 2)) { rascunho = novoRascunho(); passoAtual = 1; } mudarTab('inicio'); }
     else if (t.id === 'p3-voltar') { rascunho = rascunho || rascunhoDoPlano(Store.get().plano); irPara(2); }
-    else if (t.id === 'p3-refazer') { if (!rascunho) rascunho = rascunhoDoPlano(Store.get().plano); fazerPlano(); }
+    else if (t.id === 'p3-refazer') confirmar('Fazer outro plano?', 'Os pratos deste plano, e as trocas que já fizeram, vão ser substituídos por outros.', 'Sim, fazer outro', 'Não, manter este').then(ok => { if (!ok) return; if (!rascunho) rascunho = rascunhoDoPlano(Store.get().plano); fazerPlano(false, true); });
     else if (t.id === 'p3-seguir') irPara(Store.get().plano.loja ? 5 : 4);
     else if (t.dataset.loja) { Store.mudarPlano(pl => { pl.loja = t.dataset.loja; }); if (tab === 'compras') renderCompras(); else irPara(5); }
     else if (t.id === 'p4-voltar') irPara(3);
@@ -862,12 +936,20 @@
     else if (t.dataset.feito) marcarFeito(t.dataset.feito);
     else if (t.dataset.tabIr) mudarTab(t.dataset.tabIr);
     else if (t.dataset.pref) editarPreferido(t.dataset.pref);
+    else if (t.id === 'modo-loja') entrarModoLoja();
+    else if (t.id === 'sair-loja') sairModoLoja();
+    else if (t.id === 'ajuda') abrirAjuda();
+    else if (t.dataset.guia) abrirGuia(0);
+    else if (t.id === 'av-ligar') Avisos.ligar().then(r => { toast(r === 'granted' ? 'Avisos ligados' : r === 'denied' ? 'O telemóvel não deixou ligar os avisos' : 'Não foi possível ligar os avisos', false); render(); });
+    else if (t.id === 'av-testar') Avisos.testar();
+    else if (t.id === 'av-desligar') { Avisos.desligar(); toast('Avisos desligados', false); }
+    else if (t.id === 'ver-semana') { verSemana = !verSemana; renderAcompanhamento(); }
     else if (t.id === 'nova-semana') { rascunho = novoRascunho(); passoAtual = 1; render(); window.scrollTo(0, 0); guardarNav(); }
   });
   ecra.addEventListener('change', e => {
     if (e.target.dataset.p1Ativo) { rascunho.slots[e.target.dataset.p1Ativo].ativo = e.target.checked; passo1(); return; }
     const k = e.target.dataset.marcar;
-    if (k != null) { Store.mudarPlano(pl => { pl.marcados[k] = e.target.checked; }); toast(e.target.checked ? 'No carrinho ✓' : 'Tirado do carrinho'); }
+    if (k != null) { Store.mudarPlano(pl => { pl.marcados[k] = e.target.checked; }); if (!modoLoja) toast(e.target.checked ? 'No carrinho ✓' : 'Tirado do carrinho'); else mudouAgora = false; }
   });
   ecra.addEventListener('submit', e => {
     if (e.target.id === 'f-orc') { e.preventDefault(); Store.definirOrcamento(+String($('#orc').value).replace(',', '.') || 0); return; }
@@ -1146,8 +1228,63 @@
         try { ok = await Sync.entrar(codigo, b.dataset.sou); } catch (er) { toast('Sem ligação. Abre o link outra vez com rede.', false); b.disabled = false; return; }
         Sync.limparLink(); folha.close();
         toast(ok ? 'Pronto! Já estão a partilhar.' : 'Este convite já não é válido. Pede um novo.', false);
-        if (ok) { passoAtual = null; mudarTab('inicio'); }
+        if (ok) { passoAtual = null; mudarTab('inicio'); if (!Store.get().definicoes.vistoGuia) abrirGuia(0); }
       }
+    };
+    abrirFolha();
+  }
+
+  /* ---------- Avisos, ajuda e guia da primeira vez ---------- */
+  function htmlAvisos() {
+    const e = Avisos.estado();
+    const ios = /iphone|ipad/i.test(navigator.userAgent), instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (e === 'nao-suportado') return `<p class="mute">${ios && !instalada ? 'No iPhone, os avisos só funcionam com a app no ecrã principal: no Safari toque em Partilhar e depois em "Adicionar ao ecrã principal". Depois abra a app por esse ícone e volte aqui.' : 'Este navegador não deixa mostrar avisos.'}</p>`;
+    if (e === 'bloqueado') return `<p class="mute">Os avisos estão bloqueados nas definições do telemóvel para esta app. Para os ligar, abra as definições do navegador, procure "Notificações" e autorize a Cá em casa.</p>`;
+    return `<p style="margin:0">Avisa à véspera para tirar do congelador ou pôr o bacalhau de molho, e lembra o que é o almoço (10h30) e o jantar (17h30).</p>
+      ${e === 'ligado' ? `<p class="fam-estado ok" style="margin:0"><span class="ponto"></span>Avisos ligados</p><div class="acoes"><button class="btn" id="av-testar">Experimentar um aviso</button><button class="btn" id="av-desligar">Desligar</button></div>`
+        : `<button class="btn pri full" id="av-ligar">Ligar os avisos</button>`}
+      <p class="mute" style="margin:0;font-size:calc(14px * var(--esc))">${ios ? 'No iPhone aparecem quando abrem a app.' : 'Com a app instalada no telemóvel, aparecem mesmo com a app fechada (o telemóvel decide a hora exata). Com a app aberta, aparecem à hora certa.'}</p>`;
+  }
+  const AJUDA = [
+    ['Como faço o plano da semana?', 'No Início, toque em "Planear". Escolha os dias e quem come em cada refeição. Diga se há alguma coisa a aproveitar (por exemplo, uma abóbora que vos deram). A app sugere os pratos. Depois escolha o supermercado e a lista fica pronta.'],
+    ['Como troco um prato?', 'Toque em "Trocar" ao lado do prato. Aparecem 3 ideias; toque na que quiser. Também pode escolher qualquer prato da lista em baixo.'],
+    ['Como digo quem vem comer?', 'Ao planear, toque na pessoa e depois nas refeições em que ela vem. Num plano já feito, toque na imagem da refeição e escolha quem come.'],
+    ['Como uso a lista no supermercado?', 'Em Compras, toque em "Estou na loja". A letra fica grande e o ecrã não se apaga. Vá tocando no que põe no carrinho: passa para o fundo da lista.'],
+    ['Enganei-me. Como desfaço?', 'Depois de cada mudança aparece em baixo o botão "Desfazer". Toque nele e fica como estava. O botão "Voltar" do telemóvel também volta ao ecrã anterior.'],
+    ['Já cozinhei. Onde marco?', 'No Início, em baixo do prato, toque em "Já está feito". A app aprende os pratos de que gostam.'],
+    ['Como partilho com a família?', 'Em Mais, na parte "A família", toque em "Convidar por WhatsApp". Quem abrir o link passa a ver o mesmo plano e a mesma lista.'],
+  ];
+  const htmlAjuda = () => `<div class="ajuda-l">${AJUDA.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</div>
+    <button class="btn full" data-guia="1">Ver o guia do início outra vez</button>`;
+  function abrirAjuda() {
+    folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 class="t">Ajuda</h2><button class="btn" data-acao="fechar">Fechar</button></div>
+      ${htmlAjuda()}
+      <p class="mute" style="margin:0">Têm uma dúvida que não está aqui? Escrevam em Mais, "A vossa opinião", e o Pedro responde.</p>
+    </div></div>`;
+    folha.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.acao === 'fechar') folha.close(); else if (b.dataset.guia) abrirGuia(0); };
+    abrirFolha();
+  }
+  const GUIA = [
+    ['carrinho', 'Bem-vindos à Cá em casa', 'Aqui planeiam as refeições dos próximos dias e a app faz a lista de compras sozinha.'],
+    ['calendario', 'Planear', 'Escolham os dias e quem come. A app sugere os pratos de que gostam; se não gostarem de um, toquem em "Trocar".'],
+    ['brilho', 'Hoje', 'No Início está o almoço e o jantar de hoje, em letra grande. Depois de comer, toquem em "Já está feito".'],
+    ['carrinho', 'No supermercado', 'Em Compras, toquem em "Estou na loja". A letra fica grande e o ecrã não se apaga. Vão tocando no que põem no carrinho.'],
+    ['ajuda', 'Enganaram-se?', 'Toquem em "Desfazer", que aparece em baixo depois de cada mudança. E o botão "Ajuda" está sempre no Início.'],
+  ];
+  function abrirGuia(n) {
+    const [icone, tit, txt] = GUIA[n], ultimo = n === GUIA.length - 1;
+    folha.innerHTML = `<div class="folha guia" style="padding-top:22px"><div class="corpo">
+      <div class="guia-ic">${ic(icone, '')}</div>
+      <span class="over">${n + 1} de ${GUIA.length}</span>
+      <h2 class="t">${esc(tit)}</h2><p style="margin:0;font-size:calc(19px * var(--esc))">${esc(txt)}</p>
+      <div class="guia-pontos" aria-hidden="true">${GUIA.map((_, i) => `<span class="${i === n ? 'on' : ''}"></span>`).join('')}</div>
+      <div class="acoes">${ultimo ? '' : '<button class="btn" data-g="fim">Saltar</button>'}<button class="btn pri" data-g="${ultimo ? 'fim' : n + 1}">${ultimo ? 'Começar' : 'Seguinte'}</button></div>
+    </div></div>`;
+    folha.onclick = e => {
+      const b = e.target.closest('[data-g]'); if (!b) return;
+      if (b.dataset.g === 'fim') { Store.definir('vistoGuia', true); folha.close(); }
+      else abrirGuia(+b.dataset.g);
     };
     abrirFolha();
   }
@@ -1173,7 +1310,7 @@
           </div></div>`).join('')}</div>
       <form class="add" id="f-pessoa"><input id="nova-pessoa" placeholder="Nome de outra pessoa" aria-label="Nome de outra pessoa"><button class="btn pri">Juntar</button></form>
 
-      <h2 class="sub t" id="habitos">Hábitos da casa</h2>
+      ${avancado() ? `      <h2 class="sub t" id="habitos">Hábitos da casa</h2>
       <div class="linhas">
         <label class="linha"><span>Travessas dão para outra refeição<br><span class="mute" style="font-weight:600">Assados, lasanha, empadão… o que sobra fica planeado para a refeição seguinte</span></span><input type="checkbox" data-habito="sobras" ${Store.get().habitos?.sobras !== false ? 'checked' : ''}></label>
         <label class="linha"><span>Comer leve e saudável<br><span class="mute" style="font-weight:600">Sugere mais grelhados, cozidos e forno; menos fritos e enchidos</span></span><input type="checkbox" data-habito="saudavel" ${Store.get().habitos?.saudavel !== false ? 'checked' : ''}></label>
@@ -1182,16 +1319,25 @@
       <h2 class="sub t" id="rotinas">Rotinas</h2>
       <p class="mute" style="margin:0 16px">Regras de todas as semanas, por exemplo "sexta ao jantar é peixe" ou "domingo ao almoço vêm os avós".</p>
       ${Store.get().rotinas.length ? `<div class="linhas">${Store.get().rotinas.map(ro => `<div class="linha"><span>${esc(textoRotina(ro))}</span><button class="btn perigo" style="min-height:44px" data-rm-rotina="${esc(ro.id)}">Apagar</button></div>`).join('')}</div>` : ''}
-      <div style="margin:0 16px"><button class="btn pri full" id="nova-rotina">+ Nova rotina</button></div>
+      <div style="margin:0 16px"><button class="btn pri full" id="nova-rotina">+ Nova rotina</button></div>` : ''}
 
       <h2 class="sub t" id="takeaway">Take away</h2>
       <p class="mute" style="margin:0 16px">Os restaurantes de costume, com o telefone e o pedido habitual. Numa refeição marcada como take away aparecem os botões para ligar ou abrir a app de entregas.</p>
       ${Store.get().restaurantes.length ? `<div class="linhas">${Store.get().restaurantes.map(x => `<div class="linha"><span><span class="nome">${esc(x.nome)}</span><br><span class="mute">${esc([x.pedido, x.custo ? eur(+x.custo) : ''].filter(Boolean).join(' · '))}</span></span><button class="btn" style="min-height:44px" data-ed-rest="${esc(x.id)}">Editar</button></div>`).join('')}</div>` : ''}
       <div style="margin:0 16px"><button class="btn full" id="novo-rest">+ Novo restaurante</button></div>
 
+      <h2 class="sub t" id="avisos">Avisos no telemóvel</h2>
+      <div class="bloco">${htmlAvisos()}</div>
+
+      <h2 class="sub t" id="ajuda-sec">Ajuda</h2>
+      <div class="bloco">${htmlAjuda()}</div>
+
       <h2 class="sub t" id="definicoes">Ver e ouvir</h2>
       <div class="tamanhos" role="group" aria-label="Tamanho da letra">${tam.map(([k, t, px]) => `<button data-letra="${k}" aria-pressed="${d.letra === k}"><span style="font-size:${px}px">Aa</span><small>${t}</small></button>`).join('')}</div>
       <div class="linhas">${tog('botoes', 'Botões maiores')}${tog('contraste', 'Alto contraste')}${tog('escuro', 'Modo escuro')}</div>
+
+      <h2 class="sub t" id="avancado">Para quem organiza</h2>
+      <div class="linhas"><label class="linha"><span>Modo avançado<br><span class="mute" style="font-weight:500">Mostra rotinas, hábitos da casa, orçamento, marmitas e cozinhar a dobrar. Só neste telemóvel.</span></span><input type="checkbox" data-def="avancado" ${d.avancado ? 'checked' : ''}></label></div>
 
       <h2 class="sub t" id="opiniao">A vossa opinião</h2>
       <div class="bloco">
@@ -1226,12 +1372,12 @@
     else if (t.id === 'limpar-f') { filtro = 'nossos'; tipoComida = 'todos'; soFiltros.clear(); renderPratos(); }
     else if (t.id === 'sugere') sugereMe(new Set());
     else if (t.id === 'novo') editarPrato(null);
-    else if (t.dataset.rmPessoa) Store.apagarPessoa(t.dataset.rmPessoa);
-    else if (t.dataset.rmRotina) Store.apagarRotina(t.dataset.rmRotina);
+    else if (t.dataset.rmPessoa) { const id = t.dataset.rmPessoa, n = Store.get().pessoas.find(x => x.id === id)?.nome || ''; confirmar(`Remover ${n}?`, `${n} deixa de aparecer na lista de quem come.`, 'Sim, remover', 'Não').then(ok => ok && Store.apagarPessoa(id)); }
+    else if (t.dataset.rmRotina) { const id = t.dataset.rmRotina; confirmar('Apagar esta rotina?', textoRotina(Store.get().rotinas.find(r => r.id === id) || {}), 'Sim, apagar', 'Não').then(ok => ok && Store.apagarRotina(id)); }
     else if (t.id === 'nova-rotina') novaRotina();
     else if (t.id === 'fam-criar') criarCasa();
     else if (t.id === 'fam-agora') Sync.agora().then(() => toast(Sync.estado() === 'ok' ? 'Partilhado' : textoEstado().txt, false));
-    else if (t.id === 'fam-sair') { Sync.sair(); toast('Este telemóvel deixou de partilhar. Os dados ficam cá.', false); render(); }
+    else if (t.id === 'fam-sair') confirmar('Deixar de partilhar?', 'Este telemóvel deixa de receber o plano e a lista da família. Os dados que estão cá ficam.', 'Sim, deixar', 'Não').then(ok => { if (ok) { Sync.sair(); toast('Este telemóvel deixou de partilhar. Os dados ficam cá.', false); render(); } });
     else if (t.id === 'fam-copiar') { (navigator.clipboard ? navigator.clipboard.writeText(Sync.link()) : Promise.reject()).then(() => toast('Link copiado', false), () => toast(Sync.link(), false)); }
     else if (t.id === 'novo-rest') editarRestaurante(null);
     else if (t.dataset.edRest) editarRestaurante(t.dataset.edRest);
@@ -1282,7 +1428,13 @@
   });
   // Estado da partilha: só redesenha o "Mais" (onde aparece).
   Sync.onEstado(() => { const el = document.querySelector('.fam-estado'); if (el && tab === 'mais') { const st = textoEstado(); el.className = 'fam-estado ' + st.cls; el.lastChild.textContent = st.txt; } });
+  // Voz desligada por agora (pedido do Pedro, 2026-12-11). O código fica; para voltar, pôr VOZ = true.
+  const VOZ = false;
+  const mic = document.getElementById('mic');
+  if (mic && !VOZ) { mic.hidden = true; document.querySelector('.menu').classList.add('sem-voz'); }
   mudarTab('inicio', true);
   const convite = Sync.codigoDoLink();
+  if (new URLSearchParams(location.search).get('guia') === '0' && !Store.get().definicoes.vistoGuia) Store.get().definicoes.vistoGuia = true;
   if (convite) { if (Sync.codigo() === convite) Sync.limparLink(); else abrirConvite(convite); }
+  else if (!Store.get().definicoes.vistoGuia) abrirGuia(0);
 }

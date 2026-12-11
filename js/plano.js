@@ -250,9 +250,9 @@
   }
 
   // Lembretes de preparação para as refeições de amanhã (e bacalhau 2 dias antes).
-  function lembretes(pratos, plano) {
+  function lembretes(pratos, plano, dia) {
     const porId = Object.fromEntries(pratos.map(p => [p.id, p]));
-    const hoje = new Date(), d = n => iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n));
+    const hoje = dia || new Date(), d = n => iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n));
     const out = [];
     for (const r of plano.refeicoes) {
       if (r.estado !== 'cozinhar' || r.feito) continue;

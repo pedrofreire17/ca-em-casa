@@ -1,9 +1,9 @@
 from playwright.sync_api import sync_playwright
-U='http://localhost:8765/index.html'
+U='http://localhost:8765/index.html?guia=0'
 errs=[]
 def pratos(pg): return pg.evaluate("JSON.parse(localStorage.getItem('refeicoes.v1')).plano?.refeicoes.map(r=>r.pratoId)")
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'))
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     for w,h,pre in [(390,844,'u_m'),(1440,900,'u_d')]:
         pg=b.new_page(viewport={'width':w,'height':h})
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -49,7 +49,7 @@ with sync_playwright() as p:
         pg.click('#p1-cancelar'); pg.wait_for_timeout(200)
         print('cancelar -> plano:', pg.locator('#p3-seguir').count()==1)
         # Mais: apagar pessoa + desfazer
-        pg.click('[data-tab=mais]'); pg.locator('[data-rm-pessoa=edgar]').click(); pg.wait_for_timeout(200)
+        pg.click('[data-tab=mais]'); pg.locator('[data-rm-pessoa=edgar]').click(); pg.wait_for_timeout(300); pg.click('[data-cf="1"]'); pg.wait_for_timeout(300)
         pg.screenshot(path=pre+'2_mais.png')
         pg.click('.toast .desfazer'); pg.wait_for_timeout(200)
         print('edgar voltou:', pg.locator('[data-rm-pessoa=edgar]').count()==1)

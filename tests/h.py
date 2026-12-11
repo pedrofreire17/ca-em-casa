@@ -1,7 +1,7 @@
 # Hábitos: domingo assado, sobras das travessas, comer leve, pratos de costume; Pratos: sugere-me, filtros por tipo.
 from playwright.sync_api import sync_playwright
 import os
-U=os.environ.get('URL','http://localhost:8765/index.html')
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0')
 errs=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
@@ -9,7 +9,7 @@ with sync_playwright() as p:
         pg=b.new_page(viewport={'width':w,'height':h})
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("Store.definir('avancado', true)"); pg.wait_for_timeout(100)
         print('rotinas:', pg.evaluate("Store.get().rotinas.map(r=>r.acao+':'+r.dia+':'+r.refeicao)"))
         pg.click('#p1-seguir'); pg.wait_for_timeout(200); pg.click('#p2-seguir'); pg.wait_for_timeout(300)
         R=pg.evaluate("""(()=>{const s=Store.get(),P=Object.fromEntries(s.pratos.map(p=>[p.id,p]));return s.plano.refeicoes.map(r=>({d:new Date(r.data).getDay(),t:r.tipo,p:P[r.pratoId].nome,e:r.estado,de:r.deId?1:0,a:!!P[r.pratoId].assado,trav:!!P[r.pratoId].travessa,hab:!!P[r.pratoId].habitual,pes:!!P[r.pratoId].pesado}))})()""")

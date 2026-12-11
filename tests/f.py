@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-U='http://localhost:8765/index.html'
+U='http://localhost:8765/index.html?guia=0'
 errs=[]
 def run(b, w, h, pre):
     pg=b.new_page(viewport={'width':w,'height':h})
@@ -46,14 +46,14 @@ def run(b, w, h, pre):
     pg.screenshot(path=pre+'6_acomp.png', full_page=True)
     pg.locator('[data-feito]').first.click(); pg.wait_for_timeout(200)
     pg.reload(); pg.wait_for_timeout(500)
-    print('after reload hero:', pg.locator('.hero h1').inner_text() if pg.locator('.hero h1').count() else 'none', '| feitas', pg.locator('.fila-cab span').first.inner_text())
+    print('after reload hero:', pg.locator('.hoje-c h2').first.inner_text() if pg.locator('.hoje-c h2').count() else 'none', '| feitas', pg.locator('.atalho small').nth(1).inner_text())
     print('lembretes', pg.locator('.aviso').all_inner_texts())
     pg.click('.menu [data-tab=compras]'); pg.wait_for_timeout(200)
     print('compras tab itens', pg.locator('[data-marcar]').count())
     print('hscroll', pg.evaluate('document.documentElement.scrollWidth'), w)
     pg.close()
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'))
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     run(b,390,844,'f_m')
     run(b,1440,900,'f_d')
     b.close()

@@ -5,7 +5,8 @@
   ecra.addEventListener('click', e => {
     const t = e.target.closest('button,[data-ver]');
     if (!t) return;
-    if (t.dataset.ver) verPrato(t.dataset.ver);
+    if (t.dataset.sug) { Store.aceitar(t.dataset.id, t.dataset.sug === 'sim'); toast(t.dataset.sug === 'sim' ? 'Prato adicionado à tua lista' : 'Sem problema, fica só em «Todos»'); render(); }
+    else if (t.dataset.ver) verPrato(t.dataset.ver);
     else if (t.dataset.receita) verPrato(t.dataset.receita, true);
     else if (t.dataset.casa) escolherCasaId(t.dataset.casa);
     else if (t.id === 'casa-nova') novaCasa();

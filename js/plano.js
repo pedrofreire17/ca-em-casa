@@ -45,7 +45,7 @@
   function peso(p, ctx, slot) {
     const mes = new Date().getMonth() + 1;
     let w = 1 + Math.max(-0.8, (p.pontos || 0) * 0.15);
-    if (p.favorito) w *= 2;
+    if (Store.ehFav(p)) w *= 2;
     if (p.habitual) w *= 2.5; // os pratos que a família costuma fazer
     if (ctx.saudavel && p.leve) w *= 1.6;
     if (ctx.saudavel && p.pesado) w *= 0.35;
@@ -78,8 +78,9 @@
 
   // Gera o plano para os dias e refeições escolhidos.
   const eSopa = p => p && p.categoria === 'sopa';
-  function gerarPlano({ pratos: todos, slots, terEmConta, habitos }) {
+  function gerarPlano({ pratos: todos0, slots, terEmConta, habitos }) {
     const itens = interpretarTerEmConta(terEmConta, todos);
+    const todos = todos0.filter(Store.ativo);
     const pratos = todos.filter(p => !eSopa(p));
     const h = habitos || { sobras: true, saudavel: true };
     const ctx = { itens, usados: new Set(), refeicoes: [], porId: Object.fromEntries(pratos.map(p => [p.id, p])), saudavel: h.saudavel !== false };
@@ -119,13 +120,13 @@
   // Sopas: uma panela dá para 3 refeições seguidas (em até 3 dias), depois faz-se outra.
   // "Sugere-me um prato": um prato principal pelos gostos da família, época e comer leve.
   function sugerir(todos, plano, excluir, habitos) {
-    const pratos = todos.filter(p => !eSopa(p));
+    const pratos = todos.filter(p => !eSopa(p) && Store.ativo(p));
     const ctx = { itens: plano?.itens || [], usados: new Set(), refeicoes: [], porId: Object.fromEntries(pratos.map(p => [p.id, p])), saudavel: (habitos || {}).saudavel !== false };
     const agora = new Date();
     const slot = { data: iso(agora), tipo: agora.getHours() < 16 ? 'almoco' : 'jantar', pessoas: [] };
     const p = escolher(pratos, ctx, slot, gerador(Date.now() + excluir.size * 7919), new Set(excluir));
     if (!p) return null;
-    const porque = p.favorito ? 'Um dos vossos favoritos' : p.habitual ? 'Costumam fazer' : (p.epoca || []).includes(agora.getMonth() + 1) ? 'Da época' : p.leve ? 'Leve e saudável' : 'Para variar';
+    const porque = Store.ehFav(p) ? 'Um dos vossos favoritos' : p.habitual ? 'Costumam fazer' : (p.epoca || []).includes(agora.getMonth() + 1) ? 'Da época' : p.leve ? 'Leve e saudável' : 'Para variar';
     return { p, porque };
   }
 
@@ -177,11 +178,11 @@
   // 3 alternativas para trocar: uma favorita, uma que não aparece há tempo, uma nova.
   function alternativas(todos, plano, refeicao, curso = 'prato') {
     const campo = curso === 'sopa' ? 'sopaId' : 'pratoId';
-    const pratos = todos.filter(p => curso === 'sopa' ? eSopa(p) : !eSopa(p));
+    const pratos = todos.filter(p => Store.ativo(p) && (curso === 'sopa' ? eSopa(p) : !eSopa(p)));
     const ctx = { itens: plano.itens || [], usados: new Set(plano.refeicoes.map(r => r[campo]).filter(Boolean)), refeicoes: curso === 'sopa' ? [] : plano.refeicoes.filter(r => r !== refeicao), porId: Object.fromEntries(todos.map(p => [p.id, p])) };
     const rnd = gerador(Date.now());
     const out = [], excl = new Set([refeicao[campo]]);
-    const favs = pratos.filter(p => p.favorito && !ctx.usados.has(p.id));
+    const favs = pratos.filter(p => Store.ehFav(p) && !ctx.usados.has(p.id));
     if (favs.length) { const f = favs[Math.floor(rnd() * favs.length)]; out.push({ p: f, porque: 'Favorito' }); excl.add(f.id); }
     while (out.length < 3) {
       const p = escolher(pratos, ctx, refeicao, rnd, excl);

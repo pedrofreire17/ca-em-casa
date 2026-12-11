@@ -58,8 +58,19 @@
     for (const p of window.PRATOS_BASE) {
       if (!ids.has(p.id)) s.pratos.push({ ...p, ingredientes: p.ingredientes.map(x => ({ ...x })), favorito: false, proprio: false, pontos: 0 });
     }
+    // Favoritos por pessoa: os favoritos antigos passam a ser de todos os perfis desta casa.
+    const perfis = window.Casas ? Casas.perfis().filter(x => x.casas.includes(Casas.atual())).map(x => x.id) : [];
+    for (const p of s.pratos) {
+      if (!p.favoritoDe) p.favoritoDe = p.favorito ? perfis.slice() : [];
+      if (!p.aceitePor) p.aceitePor = [];
+      if (!p.dispensadoPor) p.dispensadoPor = [];
+    }
     return s;
   }
+  const eu = () => (window.Casas && Casas.perfil()) ? Casas.perfil().id : null;
+  // Prato ativo para quem usa: os de catálogo, os próprios e os de outros que já aceitou.
+  const ativoPara = p => { const me = eu(); return !p.proprio || !p.criadoPor || !me || p.criadoPor === me || (p.aceitePor || []).includes(me); };
+  const sugeridoPara = p => { const me = eu(); return !!(p.proprio && p.criadoPor && me && p.criadoPor !== me && !(p.aceitePor || []).includes(me) && !(p.dispensadoPor || []).includes(me)); };
 
   let state = load();
   const listeners = new Set();
@@ -79,6 +90,15 @@
 
   window.Store = {
     get: () => state,
+    ehFav: p => { const me = eu(); return me ? (p.favoritoDe || []).includes(me) : !!p.favorito; },
+    ativo: ativoPara,
+    sugerido: sugeridoPara,
+    aceitar(id, sim) {
+      const p = state.pratos.find(x => x.id === id), me = eu();
+      if (!p || !me) return;
+      p.aceitePor = (p.aceitePor || []).filter(x => x !== me); p.dispensadoPor = (p.dispensadoPor || []).filter(x => x !== me);
+      (sim ? p.aceitePor : p.dispensadoPor).push(me); save();
+    },
     // Dados vindos da família (Supabase): substituem os partilhados, mantêm as definições deste telemóvel.
     aplicarRemoto(dados) {
       const def = state.definicoes;
@@ -101,7 +121,7 @@
     guardarPrato(prato) {
       const idx = state.pratos.findIndex(p => p.id === prato.id);
       if (idx >= 0) state.pratos[idx] = prato;
-      else state.pratos.push({ favorito: false, pontos: 0, ...prato, id: prato.id || uid(), proprio: true });
+      else state.pratos.push({ favorito: false, favoritoDe: [], aceitePor: [], dispensadoPor: [], pontos: 0, ...prato, id: prato.id || uid(), proprio: true, criadoPor: (window.Casas && Casas.perfil() || {}).id || null });
       save();
     },
     apagarPrato(id) {
@@ -110,7 +130,12 @@
     },
     alternarFavorito(id) {
       const p = state.pratos.find(p => p.id === id);
-      if (p) { p.favorito = !p.favorito; save(); }
+      const me = eu();
+      if (!p) return;
+      if (!me) { p.favorito = !p.favorito; save(); return; }
+      const l = p.favoritoDe || (p.favoritoDe = []);
+      p.favoritoDe = l.includes(me) ? l.filter(x => x !== me) : [...l, me];
+      p.favorito = p.favoritoDe.length > 0; save();
     },
 
     // Plano da semana

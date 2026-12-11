@@ -79,7 +79,28 @@ window.PRATOS_BASE = [
   { id: 'creme-cenoura', nome: 'Creme de cenoura', origem: 'outros', tipo: 'vegetariano', categoria: 'sopa', ingredientes: [
     i('Cenoura', 2, 'un', S.legumes), i('Batata', 60, 'g', S.legumes), i('Cebola', 0.25, 'un', S.legumes) ] },
   { id: 'sopa-peixe', nome: 'Sopa de peixe', origem: 'tradicional', tipo: 'peixe', categoria: 'sopa', ingredientes: [
-    i('Peixe variado', 80, 'g', S.peixaria), i('Tomate', 0.5, 'un', S.legumes), i('Massa para sopa', 20, 'g', S.mercearia), i('Cebola', 0.25, 'un', S.legumes), i('Coentros', 0.1, 'molho', S.legumes) ] },
+    i('Peixe variado', 80, 'g', S.peixe), i('Tomate', 0.5, 'un', S.legumes), i('Massa para sopa', 20, 'g', S.mercearia), i('Cebola', 0.25, 'un', S.legumes), i('Coentros', 0.1, 'molho', S.legumes) ] },
+  // ---- Pratos de costume da família (Pedro, 2026-12-11) ----
+  { id: 'coxas-grelhadas', nome: 'Coxas de frango grelhadas com arroz e salada', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Coxas de frango', 300, 'g', S.talho), i('Arroz', 60, 'g', S.mercearia), i('Alface', 0.25, 'un', S.legumes), i('Tomate', 1, 'un', S.legumes), i('Limão', 0.25, 'un', S.legumes), i('Alho', 1, 'dente', S.legumes) ] },
+  { id: 'bifes-grelhados', nome: 'Bifes de peru grelhados com legumes', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Bifes de peru', 150, 'g', S.talho), i('Batata', 150, 'g', S.legumes), i('Brócolos', 120, 'g', S.legumes), i('Cenoura', 1, 'un', S.legumes), i('Limão', 0.25, 'un', S.legumes) ] },
+  { id: 'peixe-forno', nome: 'Peixe grelhado no forno com batatas e legumes', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Robalo', 1, 'un', S.peixe), i('Batata pequena', 200, 'g', S.legumes), i('Cebola', 0.5, 'un', S.legumes), i('Tomate', 1, 'un', S.legumes), i('Pimento', 0.5, 'un', S.legumes), i('Azeite', 15, 'ml', S.mercearia) ] },
+  { id: 'bacalhau-cozido', nome: 'Bacalhau cozido com grão e legumes', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Lombo de bacalhau', 180, 'g', S.congelados), i('Batata', 200, 'g', S.legumes), i('Grão-de-bico cozido', 80, 'g', S.mercearia), i('Ovos', 1, 'un', S.frio), i('Couve', 0.25, 'un', S.legumes), i('Cenoura', 1, 'un', S.legumes), i('Azeite', 15, 'ml', S.mercearia), i('Alho', 1, 'dente', S.legumes) ] },
+  { id: 'salmao-grelhado', nome: 'Salmão grelhado com legumes salteados', origem: 'outros', tipo: 'peixe', ingredientes: [
+    i('Salmão em postas', 180, 'g', S.peixe), i('Batata doce', 150, 'g', S.legumes), i('Courgette', 0.5, 'un', S.legumes), i('Brócolos', 100, 'g', S.legumes), i('Limão', 0.25, 'un', S.legumes) ] },
+  { id: 'pota-estufada', nome: 'Pota estufada com batata', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Pota', 250, 'g', S.peixe), i('Batata', 200, 'g', S.legumes), i('Cebola', 0.5, 'un', S.legumes), i('Tomate', 1, 'un', S.legumes), i('Pimento', 0.5, 'un', S.legumes), i('Vinho branco', 50, 'ml', S.mercearia), i('Alho', 1, 'dente', S.legumes) ] },
+  { id: 'entrecosto-forno', nome: 'Entrecosto no forno com batatas', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Entrecosto de porco', 300, 'g', S.talho), i('Batata pequena', 250, 'g', S.legumes), i('Cebola', 0.5, 'un', S.legumes), i('Alho', 2, 'dente', S.legumes), i('Vinho branco', 50, 'ml', S.mercearia), i('Limão', 0.25, 'un', S.legumes) ] },
+  { id: 'feijao-frade-atum', nome: 'Feijão-frade com atum e ovo', origem: 'tradicional', tipo: 'peixe', ingredientes: [
+    i('Feijão-frade cozido', 150, 'g', S.mercearia), i('Atum em lata', 1, 'un', S.mercearia), i('Ovos', 1, 'un', S.frio), i('Cebola roxa', 0.25, 'un', S.legumes), i('Salsa', 0.1, 'molho', S.legumes), i('Azeite', 15, 'ml', S.mercearia) ] },
+  { id: 'peru-assado', nome: 'Peru assado com batatas', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Perna de peru', 300, 'g', S.talho), i('Batata pequena', 250, 'g', S.legumes), i('Cebola', 0.5, 'un', S.legumes), i('Alho', 2, 'dente', S.legumes), i('Vinho branco', 50, 'ml', S.mercearia), i('Azeite', 15, 'ml', S.mercearia) ] },
+  { id: 'vitela-assada', nome: 'Vitela assada com batatas', origem: 'tradicional', tipo: 'carne', ingredientes: [
+    i('Vitela para assar', 250, 'g', S.talho), i('Batata pequena', 250, 'g', S.legumes), i('Cebola', 0.5, 'un', S.legumes), i('Alho', 2, 'dente', S.legumes), i('Vinho branco', 50, 'ml', S.mercearia), i('Azeite', 15, 'ml', S.mercearia) ] },
 ];
 
 window.SECCOES = Object.values(S);
@@ -122,9 +143,32 @@ const META = {
   'canja':                { epoca: [11, 12, 1, 2], tempo: 50, marmita: true, cor: ['#d6b13a', '#4a3a0a'] },
   'creme-cenoura':        { epoca: [], tempo: 30, marmita: true, cor: ['#e0702a', '#4a2008'] },
   'sopa-peixe':           { epoca: [], tempo: 50, marmita: true, cor: ['#b4572e', '#3e1a0b'] },
+  'coxas-grelhadas':      { epoca: [], tempo: 40, marmita: true, cor: ['#c08a3a', '#3f2a0e'] },
+  'bifes-grelhados':      { epoca: [], tempo: 25, marmita: true, cor: ['#a87a4a', '#38260f'] },
+  'peixe-forno':          { epoca: [], tempo: 45, marmita: false, cor: ['#4a8a9a', '#123038'] },
+  'bacalhau-cozido':      { epoca: [12], tempo: 40, marmita: false, cor: ['#c9b07a', '#4a3a1a'] },
+  'salmao-grelhado':      { epoca: [], tempo: 25, marmita: false, cor: ['#e07a5a', '#4a1d12'] },
+  'pota-estufada':        { epoca: [], tempo: 50, marmita: true, cor: ['#b4603a', '#3e1a0b'] },
+  'entrecosto-forno':     { epoca: [], tempo: 80, marmita: true, cor: ['#9a4a26', '#331409'] },
+  'feijao-frade-atum':    { epoca: [5, 6, 7, 8, 9], tempo: 20, marmita: true, cor: ['#8a9a5a', '#2a3018'] },
+  'peru-assado':          { epoca: [], tempo: 100, marmita: true, cor: ['#b8803a', '#40280e'] },
+  'vitela-assada':        { epoca: [], tempo: 120, marmita: true, cor: ['#8f4a2a', '#30140a'] },
   'grao-bacalhau':        { epoca: [5, 6, 7, 8, 9], tempo: 20, marmita: true, cor: ['#a89a5a', '#36301a'] },
 };
 for (const p of window.PRATOS_BASE) Object.assign(p, META[p.id] || {});
+
+// ---- Hábitos da família ----
+// habitual: os pratos que fazem muitas vezes (aparecem mais nas sugestões)
+// leve: grelhados, cozidos, forno, saladas (mais saudáveis); pesado: fritos, enchidos, natas
+// travessa: faz-se uma travessa e sobra para outra refeição; assado: assado com batatas de domingo
+const HABITOS = {
+  habitual: ['coxas-grelhadas', 'bifes-grelhados', 'peixe-forno', 'bacalhau-cozido', 'bacalhau-natas', 'jardineira', 'esparguete-bolonhesa', 'sardinhas', 'salmao-grelhado', 'pota-estufada', 'entrecosto-forno', 'arroz-marisco', 'feijao-frade-atum', 'grao-bacalhau', 'omelete', 'frango-assado', 'peru-assado', 'vitela-assada'],
+  leve: ['coxas-grelhadas', 'bifes-grelhados', 'peixe-forno', 'bacalhau-cozido', 'salmao-grelhado', 'salmao-forno', 'sardinhas', 'dourada-grelhada', 'pescada-cozida', 'feijao-frade-atum', 'grao-bacalhau', 'omelete', 'polvo-lagareiro', 'pota-estufada', 'caldo-verde', 'sopa-legumes', 'sopa-feijao', 'creme-abobora', 'sopa-grao-espinafres', 'canja', 'creme-cenoura', 'sopa-peixe'],
+  pesado: ['cozido', 'feijoada', 'rojoes', 'bifanas', 'hamburguer', 'carne-alentejana', 'arroz-pato', 'lasanha', 'bacalhau-bras', 'bitoque'],
+  travessa: ['frango-assado', 'peru-assado', 'vitela-assada', 'entrecosto-forno', 'lasanha', 'empadao', 'bacalhau-natas', 'bacalhau-gomes-sa', 'arroz-pato', 'jardineira'],
+  assado: ['frango-assado', 'peru-assado', 'vitela-assada', 'entrecosto-forno'],
+};
+for (const [k, ids] of Object.entries(HABITOS)) for (const p of window.PRATOS_BASE) if (ids.includes(p.id)) p[k] = true;
 
 // ---- Preços médios aproximados (€) por kg, litro ou unidade. Os pais podem corrigir. ----
 // [preço, base] em que base: 'kg' (para g), 'l' (para ml), 'un' (para un/dente/molho)
@@ -145,7 +189,8 @@ window.PRECOS = {
   'Courgette': [0.7, 'un'], 'Abóbora': [1.8, 'kg'], 'Esparguete': [1.5, 'kg'], 'Polpa de tomate': [2, 'kg'], 'Placas de lasanha': [4, 'kg'],
   'Molho bechamel': [4, 'l'], 'Queijo mozzarella': [9, 'kg'], 'Salmão em postas': [18, 'kg'], 'Peito de frango': [8, 'kg'],
   'Leite de coco': [4, 'l'], 'Caril em pó': [20, 'kg'], 'Arroz basmati': [3, 'kg'], 'Hambúrguer de vaca': [1.2, 'un'],
-  'Cogumelos': [6, 'kg'], 'Queijo': [9, 'kg'], 'Arroz carolino': [1.8, 'kg'], 'Queijo parmesão': [22, 'kg'], 'Grão-de-bico cozido': [2.5, 'kg'], 'Espinafres': [6, 'kg'], 'Massa para sopa': [1.6, 'kg'],
+  'Cogumelos': [6, 'kg'], 'Queijo': [9, 'kg'], 'Arroz carolino': [1.8, 'kg'], 'Queijo parmesão': [22, 'kg'], 'Grão-de-bico cozido': [2.5, 'kg'], 'Coxas de frango': [4.5, 'kg'], 'Bifes de peru': [9, 'kg'], 'Robalo': [5, 'un'], 'Pota': [8, 'kg'],
+  'Atum em lata': [1.3, 'un'], 'Feijão-frade cozido': [2.5, 'kg'], 'Perna de peru': [6, 'kg'], 'Vitela para assar': [14, 'kg'], 'Espinafres': [6, 'kg'], 'Massa para sopa': [1.6, 'kg'],
 };
 
 // Custo de um ingrediente para uma dada quantidade. Desconhecido = 0.

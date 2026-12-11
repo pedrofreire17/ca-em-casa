@@ -104,7 +104,7 @@ dialog::backdrop { background: rgba(17, 24, 39, 0.45); }
 .folha h2 { margin: 0; font-size: calc(30px * var(--esc)); line-height: 1.05; }
 .folha h3 { margin: 4px 0 0; font-size: calc(19px * var(--esc)); }
 .etiquetas { display: flex; gap: 8px; flex-wrap: wrap; }
-.etiquetas span { background: var(--surf2); border-radius: 999px; padding: 4px 12px; font-size: calc(14px * var(--esc)); font-weight: 800; }
+.etiquetas > span { background: var(--surf2); border-radius: 999px; padding: 4px 12px; font-size: calc(14px * var(--esc)); font-weight: 800; }
 .ings { list-style: none; margin: 0; padding: 0; }
 .ings li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--surf2); }
 .ings li b { white-space: nowrap; }
@@ -331,3 +331,14 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 [data-escuro] .et-eur { background: rgba(95,211,141,0.15) !important; }
 .alts .eur { display: grid; gap: 2px; white-space: normal; }
 .alts .eur-t { font-size: calc(13px * var(--esc)); }
+
+/* Pratos: sugestão e filtros arrumados por linhas com título */
+.sugere { min-height: calc(56px * var(--esc)); font-size: calc(18px * var(--esc)); }
+.filtro-g { display: grid; gap: 6px; }
+.filtro-l { font-size: calc(13px * var(--esc)); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mute); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surf); border-radius: 14px; padding: 4px; gap: 4px; }
+.seg button { min-height: var(--alvo); border: 0; border-radius: 10px; background: transparent; font-weight: 800; color: var(--mute); font-size: calc(15px * var(--esc)); }
+.seg button[aria-pressed="true"] { background: var(--bg); color: var(--acc); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+.resumo-f { margin: 0; font-weight: 700; }
+.grupo-tipo { display: grid; gap: 10px; }
+.grupo-tipo .sub .mute { font-size: 0.75em; }

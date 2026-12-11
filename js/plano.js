@@ -46,6 +46,9 @@
     const mes = new Date().getMonth() + 1;
     let w = 1 + Math.max(-0.8, (p.pontos || 0) * 0.15);
     if (p.favorito) w *= 2;
+    if (p.habitual) w *= 2.5; // os pratos que a família costuma fazer
+    if (ctx.saudavel && p.leve) w *= 1.6;
+    if (ctx.saudavel && p.pesado) w *= 0.35;
     if ((p.epoca || []).includes(mes)) w *= 1.5;
     const u = usa(p, ctx.itens);
     if (u.length) w *= 4;
@@ -75,20 +78,21 @@
 
   // Gera o plano para os dias e refeições escolhidos.
   const eSopa = p => p && p.categoria === 'sopa';
-  function gerarPlano({ pratos: todos, slots, terEmConta }) {
+  function gerarPlano({ pratos: todos, slots, terEmConta, habitos }) {
     const itens = interpretarTerEmConta(terEmConta, todos);
     const pratos = todos.filter(p => !eSopa(p));
-    const ctx = { itens, usados: new Set(), refeicoes: [], porId: Object.fromEntries(pratos.map(p => [p.id, p])) };
+    const h = habitos || { sobras: true, saudavel: true };
+    const ctx = { itens, usados: new Set(), refeicoes: [], porId: Object.fromEntries(pratos.map(p => [p.id, p])), saudavel: h.saudavel !== false };
     const rnd = gerador(Date.now());
     // Primeiro garante que os itens a ter em conta são usados cedo.
-    for (const { data, tipo, pessoas, sopa, pratoId, sopaId, tipoPrato, estado } of slots) {
+    for (const { data, tipo, pessoas, sopa, pratoId, sopaId, tipoPrato, estado, grupo } of slots) {
       const slot = { data, tipo, pessoas };
       const fixo = pratoId && ctx.porId[pratoId];
-      const lista = tipoPrato ? pratos.filter(p => p.tipo === tipoPrato) : pratos;
+      const lista = grupo ? pratos.filter(p => p[grupo]) : tipoPrato ? pratos.filter(p => p.tipo === tipoPrato) : pratos;
       const p = fixo || escolher(lista.length ? lista : pratos, ctx, slot, rnd);
       ctx.usados.add(p.id);
       ctx.refeicoes.push({ id: Math.random().toString(36).slice(2, 9), data, tipo, pratoId: p.id, sopaId: sopaId || null, querSopa: !!(sopa || sopaId), sopaFixa: !!sopaId,
-        pessoas: [...pessoas], estado: estado || 'cozinhar', fixo: !!(fixo || tipoPrato || estado) });
+        pessoas: [...pessoas], estado: estado || 'cozinhar', fixo: !!(fixo || tipoPrato || estado || grupo) });
     }
     // Cada coisa "a ter em conta" é usada pelo menos uma vez, o mais cedo possível.
     for (const item of itens) {
@@ -107,11 +111,41 @@
       const trocar = ctx.refeicoes.filter(r => !r.fixo && ctx.porId[r.pratoId].tipo !== 'peixe' && !usa(ctx.porId[r.pratoId], itens).length);
       for (let i = 0; i < 2 - nPeixe && peixes[i] && trocar[i * 2]; i++) trocar[i * 2].pratoId = peixes[i].id;
     }
+    if (h.sobras !== false) planearSobras(ctx.refeicoes, ctx.porId);
     escolherSopas(todos, ctx.refeicoes, itens, rnd);
     return { criado: new Date().toISOString(), terEmConta, itens, refeicoes: ctx.refeicoes, loja: null, marcados: {}, extras: [] };
   }
 
   // Sopas: uma panela dá para 3 refeições seguidas (em até 3 dias), depois faz-se outra.
+  // "Sugere-me um prato": um prato principal pelos gostos da família, época e comer leve.
+  function sugerir(todos, plano, excluir, habitos) {
+    const pratos = todos.filter(p => !eSopa(p));
+    const ctx = { itens: plano?.itens || [], usados: new Set(), refeicoes: [], porId: Object.fromEntries(pratos.map(p => [p.id, p])), saudavel: (habitos || {}).saudavel !== false };
+    const agora = new Date();
+    const slot = { data: iso(agora), tipo: agora.getHours() < 16 ? 'almoco' : 'jantar', pessoas: [] };
+    const p = escolher(pratos, ctx, slot, gerador(Date.now() + excluir.size * 7919), new Set(excluir));
+    if (!p) return null;
+    const porque = p.favorito ? 'Um dos vossos favoritos' : p.habitual ? 'Costumam fazer' : (p.epoca || []).includes(agora.getMonth() + 1) ? 'Da época' : p.leve ? 'Leve e saudável' : 'Para variar';
+    return { p, porque };
+  }
+
+  // Travessas: o que sobra fica para a refeição seguinte (o jantar do mesmo dia ou o almoço do dia a seguir).
+  function planearSobras(refeicoes, porId) {
+    const ordem = r => `${r.data}|${r.tipo === 'almoco' ? 0 : 1}`;
+    const ord = [...refeicoes].sort((a, b) => ordem(a).localeCompare(ordem(b)));
+    const peixes = () => refeicoes.filter(r => r.estado === 'cozinhar' && porId[r.pratoId]?.tipo === 'peixe').length;
+    for (let i = 0; i < ord.length - 1; i++) {
+      const r = ord[i], p = porId[r.pratoId];
+      if (r.estado !== 'cozinhar' || !p || !p.travessa || refeicoes.some(x => x.deId === r.id)) continue;
+      const alvo = ord[i + 1];
+      const dias = (deIso(alvo.data) - deIso(r.data)) / 864e5;
+      if (alvo.fixo || alvo.estado !== 'cozinhar' || alvo.deId || dias > 1 || refeicoes.some(x => x.deId === alvo.id)) continue;
+      if (porId[alvo.pratoId]?.tipo === 'peixe' && peixes() <= 2) continue;
+      alvo.estado = 'restos'; alvo.deId = r.id; alvo.pratoId = r.pratoId; alvo.sobra = true;
+      i++;
+    }
+  }
+
   function escolherSopas(todos, refeicoes, itens, rnd) {
     const sopas = todos.filter(eSopa);
     if (!sopas.length) return;
@@ -287,5 +321,5 @@
   // Rotinas que se aplicam a uma refeição (dia da semana 0-6 ou 'todos'; refeição almoco/jantar/ambas).
   const rotinasDe = (rotinas, data, tipo) => (rotinas || []).filter(r => (r.dia === 'todos' || (r.dia === 'fds' && fimDeSemana(data)) || (r.dia === 'uteis' && !fimDeSemana(data)) || (!['todos', 'fds', 'uteis'].includes(r.dia) && +r.dia === deIso(data).getDay())) && (r.refeicao === 'ambas' || r.refeicao === tipo));
 
-  window.Plano = { custoPrato, escalao, NOMES_ESCALAO, custos, repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
+  window.Plano = { sugerir, planearSobras, custoPrato, escalao, NOMES_ESCALAO, custos, repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
 })();

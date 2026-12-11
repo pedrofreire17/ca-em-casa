@@ -13,7 +13,7 @@
   const UNIDADES = ['g', 'kg', 'ml', 'l', 'un', 'dente', 'molho', 'colher'];
   const mesAtual = new Date().getMonth() + 1;
 
-  let tab = 'inicio', filtro = 'todos', pesquisa = '';
+  let tab = 'inicio', filtro = 'nossos', tipoComida = 'todos', soFiltros = new Set(), pesquisa = '';
 
   /* ---------- Utilidades ---------- */
   const daEpoca = p => (p.epoca || []).includes(mesAtual);
@@ -116,7 +116,7 @@
     return `${rest.telefone ? `<a class="btn pri" href="tel:${esc(rest.telefone.replace(/[^+\d]/g, ''))}">📞 Ligar</a>` : ''}${rest.app && APPS_ENTREGA[rest.app] ? `<a class="btn" target="_blank" rel="noopener" href="${APPS_ENTREGA[rest.app][1]}">Abrir ${APPS_ENTREGA[rest.app][0]}</a>` : ''}`;
   }
   const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-  const ACOES = { pessoas: 'Vêm também…', sopa: 'Há sopa', nao: 'Não planear', peixe: 'É peixe', carne: 'É carne', vegetariano: 'É vegetariano', takeaway: 'É take away', prato: 'Prato fixo…' };
+  const ACOES = { assado: 'É assado com batatas', pessoas: 'Vêm também…', sopa: 'Há sopa', nao: 'Não planear', peixe: 'É peixe', carne: 'É carne', vegetariano: 'É vegetariano', takeaway: 'É take away', prato: 'Prato fixo…' };
   function textoRotina(r) {
     const quando = r.dia === 'todos' ? 'Todos os dias' : r.dia === 'fds' ? 'Ao fim de semana' : r.dia === 'uteis' ? 'Nos dias úteis' : `${DIAS_SEM[+r.dia]}${['0', '6'].includes(String(r.dia)) ? '' : '-feira'}`;
     const ref = r.refeicao === 'ambas' ? 'ao almoço e ao jantar' : r.refeicao === 'almoco' ? 'ao almoço' : 'ao jantar';
@@ -323,13 +323,14 @@
       for (const ro of Plano.rotinasDe(rotinas, data, tipo)) {
         if (['peixe', 'carne', 'vegetariano'].includes(ro.acao)) x.tipoPrato = ro.acao;
         else if (ro.acao === 'takeaway') x.estado = 'takeaway';
+        else if (ro.acao === 'assado') x.grupo = 'assado';
         else if (ro.acao === 'prato' && pratoPorId(ro.pratoId)) x.pratoId = ro.pratoId;
       }
       return x;
     }).sort((x, y) => x.data.localeCompare(y.data) || (x.tipo === 'almoco' ? -1 : 1));
     const ant = repetir && anteriorParaRepetir();
     if (ant) slots = Plano.repetirDe(ant, slots);
-    const plano = Plano.gerarPlano({ pratos, slots, terEmConta: r.terEmConta });
+    const plano = Plano.gerarPlano({ pratos, slots, terEmConta: r.terEmConta, habitos: Store.get().habitos });
     plano.passo = 3;
     Store.guardarPlano(plano);
     irPara(3);
@@ -435,7 +436,16 @@
   function passo5() { ecra.innerHTML = htmlLista(true); }
   function renderCompras() {
     const plano = Store.get().plano;
-    if (!plano) { ecra.innerHTML = `<div class="pag"><div class="cab"><h1 class="t">Compras</h1></div><div class="bloco"><h2 class="t">Ainda não há plano</h2><p class="mute">A lista faz-se sozinha a partir do plano das refeições.</p><button class="btn pri" data-ir="1">Começar a planear</button></div></div>`; return; }
+    // A lista é sempre a do plano que está no Início: a planear de novo, sem plano ou com o plano já passado, fica vazia.
+    const aPlanear = passoAtual != null && passoAtual <= 2;
+    const passou = plano && plano.refeicoes.every(r => r.data < Plano.iso(new Date()));
+    if (!plano || aPlanear || passou) {
+      const [tit, txt, bt] = aPlanear ? ['A lista ainda está vazia', 'Estão a fazer um plano novo. Quando o plano estiver pronto, a lista de compras aparece aqui sozinha.', 'Continuar a planear']
+        : passou ? ['Não há compras por fazer', 'O último plano já passou. Façam o plano dos próximos dias e a lista aparece aqui.', 'Planear os próximos dias']
+        : ['Ainda não há plano', 'A lista faz-se sozinha a partir do plano das refeições.', 'Começar a planear'];
+      ecra.innerHTML = `<div class="pag"><div class="cab"><h1 class="t">Compras</h1></div><div class="bloco vazio-compras"><h2 class="t">${tit}</h2><p class="mute">${txt}</p><button class="btn pri" id="compras-planear">${bt}</button></div></div>`;
+      return;
+    }
     if (!plano.loja) { passo4(); return; }
     ecra.innerHTML = htmlLista(false);
   }
@@ -805,6 +815,7 @@
     else if (t.id === 'p2-voltar') irPara(1);
     else if (t.id === 'p2-nada') { r.terEmConta = ''; fazerPlano(); }
     else if (t.id === 'p2-seguir') fazerPlano();
+    else if (t.id === 'compras-planear') { const pl = Store.get().plano; if (!(passoAtual != null && passoAtual <= 2)) { rascunho = novoRascunho(); passoAtual = 1; } mudarTab('inicio'); }
     else if (t.id === 'p3-voltar') { rascunho = rascunho || rascunhoDoPlano(Store.get().plano); irPara(2); }
     else if (t.id === 'p3-refazer') { if (!rascunho) rascunho = rascunhoDoPlano(Store.get().plano); fazerPlano(); }
     else if (t.id === 'p3-seguir') irPara(Store.get().plano.loja ? 5 : 4);
@@ -834,33 +845,98 @@
   });
 
   /* ---------- Pratos ---------- */
-  const FILTROS = [['todos', 'Todos'], ['favoritos', '♥ Favoritos'], ['proprios', 'Os nossos'], ['epoca', 'Da época'], ['marmita', 'Marmitas'], ['peixe', 'Peixe'], ['carne', 'Carne'], ['vegetariano', 'Vegetariano'], ['sopas', '🥣 Sopas'], ['barato', '€ Em conta'], ['tradicional', 'Tradicionais'], ['outros', 'Outros']];
+  // "Sugere-me um prato": um prato de cada vez, outra sugestão, ou pôr numa refeição do plano.
+  function sugereMe(vistos) {
+    const { pratos, plano, habitos } = Store.get();
+    let sug = Plano.sugerir(pratos, plano, vistos, habitos);
+    if (!sug) { vistos = new Set(); sug = Plano.sugerir(pratos, plano, vistos, habitos); }
+    if (!sug) return;
+    const p = sug.p; vistos.add(p.id);
+    const hoje = Plano.iso(new Date());
+    const vivo = plano && plano.passo !== undefined && !plano.refeicoes.every(r => r.data < hoje) && !(passoAtual != null && passoAtual <= 2);
+    const refs = vivo ? plano.refeicoes.filter(r => !r.feito && r.data >= hoje) : [];
+    const tags = [sug.porque, TIPOS[p.tipo], p.tempo ? `${p.tempo} min` : '', p.leve ? 'Leve' : ''].filter(Boolean);
+    folha.innerHTML = `<div class="folha"><div class="topo-img">${arte(p)}<button class="fechar" data-acao="fechar" aria-label="Fechar">✕</button></div><div class="corpo">
+      <span class="over">Sugestão</span><h2 class="t">${esc(p.nome)}</h2>
+      <div class="etiquetas">${tags.map(t => `<span>${esc(t)}</span>`).join('')}${Plano.escalao(p) ? `<span class="et-eur">${notaEur(p, true)}</span>` : ''}</div>
+      <div class="acoes"><button class="btn pri" data-acao="outra">↻ Outra sugestão</button><button class="btn" data-acao="ver">Ver prato</button></div>
+      ${refs.length ? `<label class="campo">Pôr numa refeição do plano<select id="s-ref"><option value="">Escolher a refeição…</option>${refs.map(r => `<option value="${r.id}">${esc(Plano.nomeDia(r.data, true))} · ${NOME_REF[r.tipo]} (agora: ${esc(r.estado === 'cozinhar' ? pratoPorId(r.pratoId)?.nome || '—' : ESTADOS[r.estado])})</option>`).join('')}</select></label>`
+        : `<p class="mute" style="margin:0">Quando houver um plano, pode pôr este prato numa das refeições daqui.</p>`}
+    </div></div>`;
+    folha.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.acao === 'fechar') folha.close();
+      else if (b.dataset.acao === 'outra') sugereMe(vistos);
+      else if (b.dataset.acao === 'ver') verPrato(p.id);
+    };
+    folha.onchange = e => {
+      if (e.target.id !== 's-ref' || !e.target.value) return;
+      const id = e.target.value, r = plano.refeicoes.find(x => x.id === id);
+      if (r.pratoId && r.pratoId !== p.id) Store.pontuar(r.pratoId, -1);
+      Store.pontuar(p.id, 2);
+      Store.mudarPlano(pl => {
+        const x = pl.refeicoes.find(y => y.id === id);
+        pl.refeicoes.forEach(y => { if (y.deId === id) y.pratoId = p.id; });
+        x.pratoId = p.id; x.estado = 'cozinhar'; delete x.deId;
+      });
+      folha.close();
+      toast(`${p.nome}: ${Plano.nomeDia(r.data, true).toLowerCase()} ao ${NOME_REF[r.tipo].toLowerCase()}`);
+    };
+    abrirFolha();
+  }
+
+  // Pratos: 1) quais (os nossos / todos / favoritos), 2) tipo de comida, 3) "só" (em conta, leves, época, marmitas).
+  const VISTAS = [['nossos', 'Os nossos'], ['todos', 'Todos'], ['favoritos', '♥ Favoritos']];
+  const TIPOS_COMIDA = [['frango', 'Frango e peru'], ['carne', 'Carne'], ['peixe', 'Peixe'], ['bacalhau', 'Bacalhau'], ['marisco', 'Marisco e polvo'], ['massas', 'Massas e arroz'], ['ovos', 'Ovos'], ['vegetariano', 'Vegetariano'], ['sopas', 'Sopas']];
+  const SO = [['barato', '€ Em conta'], ['leve', 'Leves'], ['epoca', 'Da época'], ['marmita', 'Marmitas']];
+  const nossos = p => p.habitual || p.proprio || p.favorito;
+  function tipoDeComida(p) {
+    const n = norm(p.nome);
+    if (Plano.eSopa(p)) return 'sopas';
+    if (/bacalhau/.test(n)) return 'bacalhau';
+    if (/marisco|polvo|pota|ameijoa|camarao|lula/.test(n)) return 'marisco';
+    if (/omelete|ovos/.test(n)) return 'ovos';
+    if (/esparguete|lasanha|massa|risotto|arroz de pato|arroz de frango/.test(n)) return 'massas';
+    if (/frango|peru|galinha|pato/.test(n)) return 'frango';
+    if (p.tipo === 'peixe') return 'peixe';
+    if (p.tipo === 'vegetariano') return 'vegetariano';
+    return 'carne';
+  }
   function passaFiltro(p) {
     if (pesquisa && !norm(p.nome).includes(norm(pesquisa))) return false;
-    switch (filtro) {
-      case 'favoritos': return p.favorito;
-      case 'proprios': return p.proprio;
-      case 'epoca': return daEpoca(p);
-      case 'marmita': return p.marmita;
-      case 'sopas': return Plano.eSopa(p);
-      case 'barato': return Plano.escalao(p) === 1;
-      case 'tradicional': case 'outros': return p.origem === filtro;
-      case 'carne': case 'peixe': case 'vegetariano': return p.tipo === filtro;
-      default: return true;
+    if (!pesquisa && filtro === 'nossos' && !nossos(p)) return false;
+    if (filtro === 'favoritos' && !p.favorito) return false;
+    if (tipoComida !== 'todos' && tipoDeComida(p) !== tipoComida) return false;
+    for (const f of soFiltros) {
+      if (f === 'barato' && Plano.escalao(p) !== 1) return false;
+      if (f === 'leve' && !p.leve) return false;
+      if (f === 'epoca' && !daEpoca(p)) return false;
+      if (f === 'marmita' && !p.marmita) return false;
     }
+    return true;
   }
   function renderPratos() {
     const { pratos } = Store.get();
     const lista = pratos.filter(passaFiltro).sort((a, b) => (b.favorito - a.favorito) || a.nome.localeCompare(b.nome, 'pt'));
+    const sub = p => `${TIPOS[p.tipo]}${p.tempo ? ` · ${p.tempo} min` : ''}`;
+    const grelha = l => `<div class="grelha">${l.map(p => cartao(p, sub(p))).join('')}</div>`;
+    // Sem tipo escolhido, os pratos aparecem arrumados por tipo de comida.
+    const corpo = !lista.length ? `<p class="vazio">Nenhum prato encontrado.${filtro === 'favoritos' ? ' Abra um prato e toque em "Favorito".' : ''}${filtro === 'nossos' ? ' Experimente "Todos".' : ''}</p>`
+      : tipoComida === 'todos' ? TIPOS_COMIDA.map(([k, t]) => { const l = lista.filter(p => tipoDeComida(p) === k); return l.length ? `<section class="grupo-tipo"><h2 class="sub t">${t} <span class="mute">${l.length}</span></h2>${grelha(l)}</section>` : ''; }).join('')
+      : grelha(lista);
+    const vista = VISTAS.find(v => v[0] === filtro)[1];
     ecra.innerHTML = `<div class="pag" style="gap:16px">
       <div class="cab"><h1 class="t">Pratos</h1>
+        <button class="btn pri full sugere" id="sugere">✨ Sugere-me um prato</button>
         <label class="procura"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
           <input id="pesquisa" type="search" placeholder="Procurar entre ${pratos.length} pratos" value="${esc(pesquisa)}" aria-label="Procurar prato"></label>
-        <div class="chips" role="group" aria-label="Filtros">${FILTROS.map(([k, t]) => `<button class="chip" data-filtro="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>
-        <button class="btn pri full" id="novo">+ Adicionar um prato nosso</button>
+        <div class="filtro-g"><span class="filtro-l">Mostrar</span><div class="seg" role="group" aria-label="Que pratos mostrar">${VISTAS.map(([k, t]) => `<button data-vista="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div></div>
+        <div class="filtro-g"><span class="filtro-l">Tipo de comida</span><div class="chips" role="group" aria-label="Tipo de comida"><button class="chip" data-tipo-c="todos" aria-pressed="${tipoComida === 'todos'}">Todos os tipos</button>${TIPOS_COMIDA.map(([k, t]) => `<button class="chip" data-tipo-c="${k}" aria-pressed="${tipoComida === k}">${t}</button>`).join('')}</div></div>
+        <div class="filtro-g"><span class="filtro-l">Só</span><div class="chips" role="group" aria-label="Só pratos">${SO.map(([k, t]) => `<button class="chip" data-so="${k}" aria-pressed="${soFiltros.has(k)}">${t}</button>`).join('')}</div></div>
+        <p class="mute resumo-f" role="status">${pesquisa ? `A procurar em todos os pratos: ${lista.length}` : `${vista}${tipoComida !== 'todos' ? ` · ${TIPOS_COMIDA.find(x => x[0] === tipoComida)[1]}` : ''}${soFiltros.size ? ` · só ${SO.filter(x => soFiltros.has(x[0])).map(x => x[1].replace('€ ', '').toLowerCase()).join(', ')}` : ''}: ${lista.length} ${lista.length === 1 ? 'prato' : 'pratos'}`}${filtro !== 'nossos' || tipoComida !== 'todos' || soFiltros.size ? ' · <button class="lnk" id="limpar-f">Limpar filtros</button>' : ''}</p>
+        <button class="btn full" id="novo">+ Adicionar um prato nosso</button>
       </div>
-      ${lista.length ? `<div class="grelha">${lista.map(p => cartao(p, `${TIPOS[p.tipo]}${p.tempo ? ` · ${p.tempo} min` : ''}`)).join('')}</div>`
-        : `<p class="vazio">Nenhum prato encontrado.${filtro === 'favoritos' ? ' Abra um prato e toque em "Favorito".' : ''}</p>`}
+      ${corpo}
     </div>`;
     const inp = $('#pesquisa');
     inp.addEventListener('input', () => { pesquisa = inp.value; const pos = inp.selectionStart; renderPratos(); const n = $('#pesquisa'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -1064,6 +1140,12 @@
           </div></div>`).join('')}</div>
       <form class="add" id="f-pessoa"><input id="nova-pessoa" placeholder="Nome de outra pessoa" aria-label="Nome de outra pessoa"><button class="btn pri">Juntar</button></form>
 
+      <h2 class="sub t" id="habitos">Hábitos da casa</h2>
+      <div class="linhas">
+        <label class="linha"><span>Travessas dão para outra refeição<br><span class="mute" style="font-weight:600">Assados, lasanha, empadão… o que sobra fica planeado para a refeição seguinte</span></span><input type="checkbox" data-habito="sobras" ${Store.get().habitos?.sobras !== false ? 'checked' : ''}></label>
+        <label class="linha"><span>Comer leve e saudável<br><span class="mute" style="font-weight:600">Sugere mais grelhados, cozidos e forno; menos fritos e enchidos</span></span><input type="checkbox" data-habito="saudavel" ${Store.get().habitos?.saudavel !== false ? 'checked' : ''}></label>
+      </div>
+
       <h2 class="sub t" id="rotinas">Rotinas</h2>
       <p class="mute" style="margin:0 16px">Regras de todas as semanas, por exemplo "sexta ao jantar é peixe" ou "domingo ao almoço vêm os avós".</p>
       ${Store.get().rotinas.length ? `<div class="linhas">${Store.get().rotinas.map(ro => `<div class="linha"><span>${esc(textoRotina(ro))}</span><button class="btn perigo" style="min-height:44px" data-rm-rotina="${esc(ro.id)}">Apagar</button></div>`).join('')}</div>` : ''}
@@ -1105,7 +1187,11 @@
     const t = e.target.closest('button,[data-ver]');
     if (!t) return;
     if (t.dataset.ver) verPrato(t.dataset.ver);
-    else if (t.dataset.filtro) { filtro = t.dataset.filtro; renderPratos(); }
+    else if (t.dataset.vista) { filtro = t.dataset.vista; renderPratos(); }
+    else if (t.dataset.tipoC) { tipoComida = t.dataset.tipoC; renderPratos(); }
+    else if (t.dataset.so) { soFiltros.has(t.dataset.so) ? soFiltros.delete(t.dataset.so) : soFiltros.add(t.dataset.so); renderPratos(); }
+    else if (t.id === 'limpar-f') { filtro = 'nossos'; tipoComida = 'todos'; soFiltros.clear(); renderPratos(); }
+    else if (t.id === 'sugere') sugereMe(new Set());
     else if (t.id === 'novo') editarPrato(null);
     else if (t.dataset.rmPessoa) Store.apagarPessoa(t.dataset.rmPessoa);
     else if (t.dataset.rmRotina) Store.apagarRotina(t.dataset.rmRotina);
@@ -1121,6 +1207,7 @@
   ecra.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.def) return Store.definir(t.dataset.def, t.checked);
+    if (t.dataset.habito) return Store.definirHabito(t.dataset.habito, t.checked);
     const id = t.dataset.defeito || t.dataset.porcao;
     const p = id && Store.get().pessoas.find(x => x.id === id);
     if (!p) return;

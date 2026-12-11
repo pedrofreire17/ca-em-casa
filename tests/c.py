@@ -29,10 +29,10 @@ with sync_playwright() as p:
         # pratos: filtro em conta e etiqueta
         pg.click('.menu [data-tab=pratos]'); pg.wait_for_timeout(200)
         print('etiquetas eur:', pg.locator('.eur-tag').count())
-        pg.click('[data-filtro=barato]'); pg.wait_for_timeout(200)
+        pg.click('[data-vista=todos]'); pg.click('[data-so=barato]'); pg.wait_for_timeout(200)
         print('em conta:', pg.locator('.grelha .prato').count())
         pg.screenshot(path=pre+'4_pratos.png')
-        pg.click('[data-filtro=todos]'); pg.wait_for_timeout(100)
+        pg.click('#limpar-f'); pg.click('[data-vista=todos]'); pg.wait_for_timeout(100)
         pg.locator('[data-ver="polvo-lagareiro"]').click(); pg.wait_for_timeout(300)
         print('detalhe:', pg.locator('.et-eur').inner_text())
         pg.screenshot(path=pre+'5_detalhe.png')

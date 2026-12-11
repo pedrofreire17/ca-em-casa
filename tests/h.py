@@ -1,0 +1,52 @@
+# Hábitos: domingo assado, sobras das travessas, comer leve, pratos de costume; Pratos: sugere-me, filtros por tipo.
+from playwright.sync_api import sync_playwright
+import os
+U=os.environ.get('URL','http://localhost:8765/index.html')
+errs=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))
+    for w,h,pre in [(390,844,'h_m'),(1440,900,'h_d')]:
+        pg=b.new_page(viewport={'width':w,'height':h})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        pg.goto(U); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+        print('rotinas:', pg.evaluate("Store.get().rotinas.map(r=>r.acao+':'+r.dia+':'+r.refeicao)"))
+        pg.click('#p1-seguir'); pg.wait_for_timeout(200); pg.click('#p2-seguir'); pg.wait_for_timeout(300)
+        R=pg.evaluate("""(()=>{const s=Store.get(),P=Object.fromEntries(s.pratos.map(p=>[p.id,p]));return s.plano.refeicoes.map(r=>({d:new Date(r.data).getDay(),t:r.tipo,p:P[r.pratoId].nome,e:r.estado,de:r.deId?1:0,a:!!P[r.pratoId].assado,trav:!!P[r.pratoId].travessa,hab:!!P[r.pratoId].habitual,pes:!!P[r.pratoId].pesado}))})()""")
+        dom=[r for r in R if r['d']==0 and r['t']=='almoco']
+        print('domingo almoço:', dom[0]['p'] if dom else None, 'assado:', dom[0]['a'] if dom else None)
+        trav=[r for r in R if r['e']=='cozinhar' and r['trav']]
+        print('travessas:', len(trav), '| restos planeados:', sum(r['de'] for r in R))
+        print('habituais:', sum(r['hab'] for r in R), 'de', len(R), '| pesados:', sum(r['pes'] for r in R))
+        pg.screenshot(path=pre+'1_plano.png', full_page=True)
+        # média em 20 planos (motor apenas)
+        st=pg.evaluate("""(()=>{const s=Store.get();let hab=0,pes=0,n=0,res=0;for(let k=0;k<20;k++){const slots=s.plano.refeicoes.map(r=>({data:r.data,tipo:r.tipo,pessoas:r.pessoas,grupo:(new Date(r.data).getDay()===0&&r.tipo==='almoco')?'assado':undefined}));const pl=Plano.gerarPlano({pratos:s.pratos,slots,terEmConta:'',habitos:s.habitos});const P=Object.fromEntries(s.pratos.map(p=>[p.id,p]));for(const r of pl.refeicoes){n++;if(P[r.pratoId].habitual)hab++;if(P[r.pratoId].pesado)pes++;if(r.deId)res++;}}return {hab:hab/n,pes:pes/n,res:res/20}})()""")
+        print('20 planos: habituais %.0f%%, pesados %.0f%%, restos/plano %.1f' % (st['hab']*100, st['pes']*100, st['res']))
+        # pratos
+        pg.click('.menu [data-tab=pratos]'); pg.wait_for_timeout(300)
+        print('os nossos:', pg.locator('.grelha .prato').count(), '| grupos:', pg.locator('.grupo-tipo h2').all_inner_texts())
+        pg.screenshot(path=pre+'2_pratos.png')
+        pg.click('[data-vista=todos]'); pg.click('[data-tipo-c=peixe]'); pg.wait_for_timeout(200)
+        print('todos peixe:', pg.locator('.resumo-f').inner_text())
+        pg.click('[data-so=leve]'); pg.wait_for_timeout(200); print('peixe leve:', pg.locator('.resumo-f').inner_text())
+        pg.click('#limpar-f'); pg.wait_for_timeout(200)
+        pg.fill('#pesquisa','cozido'); pg.wait_for_timeout(300); print('pesquisa:', pg.locator('.resumo-f').inner_text()); pg.fill('#pesquisa',''); pg.wait_for_timeout(300)
+        pg.click('#sugere'); pg.wait_for_timeout(300)
+        n1=pg.locator('dialog h2').inner_text(); pg.click('dialog [data-acao=outra]'); pg.wait_for_timeout(300); n2=pg.locator('dialog h2').inner_text()
+        print('sugestoes:', n1, '->', n2, '| refeicoes p/ escolher:', pg.locator('#s-ref option').count()-1)
+        pg.screenshot(path=pre+'3_sugere.png')
+        rid=pg.locator('#s-ref option').nth(1).get_attribute('value')
+        pg.select_option('#s-ref', rid); pg.wait_for_timeout(300)
+        print('posto no plano:', pg.evaluate(f"Store.get().pratos.find(p=>p.id===Store.get().plano.refeicoes.find(r=>r.id==='{rid}').pratoId).nome")==n2)
+        pg.click('.menu [data-tab=mais]'); pg.wait_for_timeout(200)
+        print('habitos toggles:', pg.locator('[data-habito]').count()); pg.locator('[data-habito=sobras]').uncheck(); pg.wait_for_timeout(200)
+        print('sobras off:', pg.evaluate('Store.get().habitos.sobras'))
+        print('hscroll', pg.evaluate('document.documentElement.scrollWidth'), w)
+        pg.close()
+    # migração de um telemóvel antigo (versão 2)
+    pg=b.new_page(); pg.goto(U); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300); pg.evaluate("Store.definir('letra','grande')")
+    pg.evaluate("(()=>{const s=JSON.parse(localStorage.getItem('refeicoes.v1'));s.versao=2;s.rotinas=s.rotinas.filter(r=>r.acao!=='assado');delete s.habitos;s.pratos=s.pratos.filter(p=>p.id!=='pota-estufada');s.pratos.forEach(p=>{delete p.habitual});localStorage.setItem('refeicoes.v1',JSON.stringify(s))})()")
+    pg.reload(); pg.wait_for_timeout(300)
+    print('migração:', pg.evaluate("[Store.get().rotinas.some(r=>r.acao==='assado'), !!Store.get().habitos, Store.get().pratos.some(p=>p.id==='pota-estufada'), Store.get().pratos.filter(p=>p.habitual).length]"))
+    b.close()
+print('ERRORS', errs)

@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 U='http://localhost:8765/index.html'
 errs=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=__import__('os').environ.get('CHROME','/usr/bin/google-chrome'))
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
     for w,h,pre in [(390,844,'s_m'),(1440,900,'s_d')]:
         pg=b.new_page(viewport={'width':w,'height':h})
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -47,6 +47,6 @@ with sync_playwright() as p:
         print('hero:', pg.locator('.hero .txt').inner_text().replace('\n',' | ')[:160])
         pg.screenshot(path=pre+'5_inicio.png')
         print('hscroll', pg.evaluate('document.documentElement.scrollWidth'), w)
-        pg.click('[data-tab=pratos]'); pg.click('[data-filtro=sopas]'); pg.wait_for_timeout(200)
+        pg.click('[data-tab=pratos]'); pg.click('[data-vista=todos]'); pg.click('[data-tipo-c=sopas]'); pg.wait_for_timeout(200)
         print('filtro sopas:', pg.locator('.grelha .prato').count())
     print('ERRORS', errs)

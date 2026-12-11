@@ -37,6 +37,12 @@
         s.rotinas.push({ id: 'neca-fds', dia: 'fds', refeicao: 'almoco', acao: 'pessoas', pessoas: ['avo-neca'] });
       s.versao = 2;
     }
+    // Hábitos da família (Pedro): domingo ao almoço é assado com batatas; travessas dão para outra refeição; comer leve.
+    if (s.versao < 3) {
+      if (!s.rotinas.some(r => r.acao === 'assado')) s.rotinas.push({ id: 'domingo-assado', dia: 0, refeicao: 'almoco', acao: 'assado' });
+      s.versao = 3;
+    }
+    if (!s.habitos) s.habitos = { sobras: true, saudavel: true };
     // Nomes verdadeiros dos pais (antes apareciam como Pai e Mãe).
     for (const x of s.pessoas || []) { if (x.id === 'pai' && x.nome === 'Pai') x.nome = 'Dino'; if (x.id === 'mae' && x.nome === 'Mãe') x.nome = 'Fátima'; }
     if (!s.definicoes) s.definicoes = { letra: 'grande', contraste: false, claro: false, botoes: true };
@@ -44,7 +50,8 @@
     const base = new Map(window.PRATOS_BASE.map(p => [p.id, p]));
     for (const p of s.pratos) {
       const b = base.get(p.id);
-      if (b) for (const k of ['epoca', 'tempo', 'marmita', 'cor', 'categoria']) if (p[k] === undefined) p[k] = b[k];
+      if (b) for (const k of ['epoca', 'tempo', 'marmita', 'cor', 'categoria', 'habitual', 'leve', 'pesado', 'travessa', 'assado']) if (p[k] === undefined) p[k] = b[k];
+      if (b && p.ingredientes) for (const i of p.ingredientes) if (!i.seccao) { const bi = b.ingredientes.find(x => x.nome === i.nome); if (bi) i.seccao = bi.seccao; }
     }
     const ids = new Set(s.pratos.map(p => p.id));
     for (const p of window.PRATOS_BASE) {
@@ -139,6 +146,7 @@
     // Opiniões para o Pedro
     darOpiniao(texto, quem) { state.opinioes.unshift({ id: uid(), texto, quem, quando: new Date().toISOString(), estado: 'nova' }); save(); },
 
+    definirHabito(k, v) { state.habitos[k] = !!v; save(); },
     // Orçamento da família por semana (€), partilhado; 0 = sem orçamento.
     definirOrcamento(v) { state.orcamento = v > 0 ? Math.round(v * 100) / 100 : 0; save(); },
 

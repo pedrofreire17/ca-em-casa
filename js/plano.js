@@ -41,6 +41,46 @@
   }
   const usa = (p, itens) => p.ingredientes.filter(i => itens.includes(i.nome)).map(i => i.nome);
 
+  // Alergias e restrições: palavras que denunciam cada alergia nos nomes dos ingredientes.
+  const ALERGIAS = {
+    'glúten': ['massa', 'pao', 'farinha', 'esparguete', 'espiral', 'macarrao', 'cuscuz', 'trigo', 'cerveja', 'bolacha', 'panado', 'empanad', 'aletria', 'broa', 'lasanha', 'pizza', 'cevada', 'tosta', 'croutons', 'bechamel'],
+    'lactose': ['leite', 'queijo', 'natas', 'manteiga', 'iogurte', 'requeij', 'bechamel', 'gelado', 'mozzarella', 'chantilly'],
+    'marisco': ['camarao', 'ameijoa', 'mexilh', 'lagosta', 'lingue', 'marisco', 'polvo', 'lula', 'santola', 'percebe', 'caranguejo', 'berbigao', 'gamba', 'choco', 'sepia'],
+    'peixe': ['peixe', 'bacalhau', 'salmao', 'atum', 'sardinha', 'pescada', 'dourada', 'robalo', 'carapau', 'cavala', 'espadarte', 'linguado', 'polvo'],
+    'ovos': ['ovo', 'maionese', 'gema'],
+    'frutos secos': ['amendoa', 'noz', 'nozes', 'avela', 'caju', 'pinhao', 'pistacio', 'amendoim'],
+    'amendoim': ['amendoim'],
+    'soja': ['soja', 'tofu', 'edamame'],
+  };
+  const NOMES_ALERGIAS = Object.keys(ALERGIAS);
+  const palavrasDe = a => ALERGIAS[a] || [norm(a)];
+  // Pessoas (entre as que comem) a quem o prato faz mal: [{ pessoa, alergia }].
+  function conflitos(p, pessoasIds) {
+    if (!p) return [];
+    const todas = Store.get().pessoas, out = [];
+    const textos = [p.nome, ...(p.ingredientes || []).map(i => i.nome)].map(norm);
+    for (const id of pessoasIds || []) {
+      const x = todas.find(y => y.id === id);
+      for (const a of (x && x.alergias) || []) if (palavrasDe(a).some(w => textos.some(t => t.includes(w)))) out.push({ pessoa: x.nome, alergia: a });
+    }
+    return out;
+  }
+  const avisoAlergia = (p, ids) => { const c = conflitos(p, ids); return c.length ? `Atenção: ${[...new Set(c.map(x => `${x.pessoa} (${x.alergia})`))].join(', ')}` : ''; };
+
+  // Secção da loja para um item solto (funcionalidade em teste): primeiro o catálogo, depois palavras-chave.
+  function seccaoSolto(nome) {
+    const n = norm(nome).trim();
+    const cat = (window.PRATOS_BASE || []).flatMap(p => p.ingredientes);
+    const i = cat.find(x => norm(x.nome) === n) || cat.find(x => n.length > 3 && norm(x.nome).includes(n));
+    if (i && i.seccao) return i.seccao;
+    const regras = [['Frutas e legumes', /fruta|maca|pera|banana|laranja|limao|tomate|alface|cebola|batata|cenoura|couve|legum|morango|uva|kiwi|abacate|salada/], ['Padaria', /\bpao\b|broa|bolo|pastel|padaria/], ['Talho', /carne|frango|bife|porco|vitela|peru|chourico|fiambre|presunto|salsicha/], ['Peixaria', /peixe|bacalhau|salmao|atum|sardinha|marisco|camarao/], ['Laticínios e frio', /leite|queijo|iogurte|manteiga|natas|ovos?\b|nata|requeij/], ['Congelados', /congelad|gelado|pizza/]];
+    for (const [s, re] of regras) if (re.test(n)) return s;
+    return /agua|sumo|vinho|cerveja|arroz|massa|azeite|cafe|cha\b|bolacha|cereais|acucar|sal\b|farinha|conserva|molho/.test(n) ? 'Mercearia' : 'Outros';
+  }
+  // Nomes para sugerir ao juntar um item solto (catálogo + coisas de casa).
+  const SOLTOS_CASA = ['Detergente da loiça', 'Papel higiénico', 'Papel de cozinha', 'Sacos do lixo', 'Água', 'Sumo', 'Café', 'Fruta', 'Pão', 'Leite', 'Bolachas', 'Iogurtes', 'Champô', 'Pasta de dentes'];
+  const sugestoesSoltos = () => [...new Set([...SOLTOS_CASA, ...(window.PRATOS_BASE || []).flatMap(p => p.ingredientes.map(i => i.nome))])].sort((a, b) => a.localeCompare(b, 'pt'));
+
   // Pontuação de um prato para uma refeição.
   function peso(p, ctx, slot) {
     const mes = new Date().getMonth() + 1;
@@ -59,6 +99,8 @@
     return w;
   }
   function escolher(pratos, ctx, slot, rnd, excluir = new Set()) {
+    const seguros = (slot.pessoas || []).length ? pratos.filter(p => !conflitos(p, slot.pessoas).length) : pratos;
+    if (seguros.length) pratos = seguros; // evita pratos com alergias de quem come (se houver alternativa)
     const usados = ctx.usados;
     const mesmoDia = ctx.refeicoes.filter(r => r.data === slot.data && r.pratoId).map(r => ctx.porId[r.pratoId]?.tipo);
     const bacalhaus = ctx.refeicoes.filter(r => /bacalhau/i.test(ctx.porId[r.pratoId]?.nome || '')).length;
@@ -79,8 +121,8 @@
   // Gera o plano para os dias e refeições escolhidos.
   const eSopa = p => p && p.categoria === 'sopa';
   function gerarPlano({ pratos: todos0, slots, terEmConta, habitos }) {
-    const itens = interpretarTerEmConta(terEmConta, todos);
     const todos = todos0.filter(Store.ativo);
+    const itens = interpretarTerEmConta(terEmConta, todos);
     const pratos = todos.filter(p => !eSopa(p));
     const h = habitos || { sobras: true, saudavel: true };
     const ctx = { itens, usados: new Set(), refeicoes: [], porId: Object.fromEntries(pratos.map(p => [p.id, p])), saudavel: h.saudavel !== false };
@@ -226,7 +268,7 @@
         soma.set(k, cur);
       }
     }
-    for (const e of plano.extras || []) soma.set(`extra|${e}`, { nome: e, unidade: '', seccao: 'Outros', qtd: 0, custo: 0, pratos: new Set(), extra: true });
+    for (const e of plano.extras || []) soma.set(`extra|${e}`, { nome: e, unidade: '', seccao: Store.teste('soltos') ? seccaoSolto(e) : 'Outros', qtd: 0, custo: 0, pratos: new Set(), extra: true });
     const pref = (window.Store && plano.loja && window.Store.get().preferidos?.[plano.loja]) || {};
     const links = (window.Store && plano.loja && window.Store.get().preferidosLink?.[plano.loja]) || {};
     const itens = [...soma.values()].map(x => ({ ...x, chave: `${x.nome}|${x.unidade}`, texto: formatarQtd(x.qtd, x.unidade), preferido: pref[x.nome] || '', link: links[x.nome] || '' }));
@@ -337,5 +379,5 @@
   // Rotinas que se aplicam a uma refeição (dia da semana 0-6 ou 'todos'; refeição almoco/jantar/ambas).
   const rotinasDe = (rotinas, data, tipo) => (rotinas || []).filter(r => (r.dia === 'todos' || (r.dia === 'fds' && fimDeSemana(data)) || (r.dia === 'uteis' && !fimDeSemana(data)) || (!['todos', 'fds', 'uteis'].includes(r.dia) && +r.dia === deIso(data).getDay())) && (r.refeicao === 'ambas' || r.refeicao === tipo));
 
-  window.Plano = { kcalPrato, kcalRef, sugerir, planearSobras, custoPrato, escalao, NOMES_ESCALAO, custos, repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
+  window.Plano = { ALERGIAS, NOMES_ALERGIAS, conflitos, avisoAlergia, sugestoesSoltos, seccaoSolto, kcalPrato, kcalRef, sugerir, planearSobras, custoPrato, escalao, NOMES_ESCALAO, custos, repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
 })();

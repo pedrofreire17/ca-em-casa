@@ -53,7 +53,7 @@
         <a class="btn" style="background:#15803d;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(Plano.textoWhatsApp(itens, loja?.nome, plano.marcados))}">Enviar por WhatsApp</a>
         ${loja ? `<a class="btn" href="${loja.site}" target="_blank" rel="noopener">Promoções ${esc(loja.nome)}</a>` : ''}
         <button class="btn" data-ir="4">Mudar de loja</button></div>
-      <form class="add" id="f-extra"><input id="extra" placeholder="Acrescentar: detergente, fruta…" aria-label="Acrescentar à lista"><button class="btn pri">Juntar</button></form>
+      <form class="add" id="f-extra"><input id="extra" ${Store.teste('soltos') ? 'list="sug-extra" autocomplete="off"' : ''} placeholder="Acrescentar: detergente, fruta…" aria-label="Acrescentar à lista"><button class="btn pri">Juntar</button>${datalistSoltos()}</form>
       <div class="lista-c">${corpo || '<p class="vazio">Nada para comprar.</p>'}</div>
       ${comPassos ? `<div class="acoes" style="margin:0 16px"><button class="btn" data-ir="4">← Voltar</button><button class="btn" data-ir="3">Ver o plano</button><button class="btn pri" id="p5-fim">Terminar planeamento</button></div>` : ''}
     </div>`;
@@ -62,7 +62,7 @@
   let modoLoja = false, trinco = null;
   async function ligarEcra(ligar) {
     try {
-      if (ligar && 'wakeLock' in navigator && !trinco) { trinco = await navigator.wakeLock.request('screen'); trinco.addEventListener('release', () => { trinco = null; }); }
+      if (ligar && Store.get().definicoes.ecraLigado && 'wakeLock' in navigator && !trinco) { trinco = await navigator.wakeLock.request('screen'); trinco.addEventListener('release', () => { trinco = null; }); }
       if (!ligar && trinco) { await trinco.release(); trinco = null; }
     } catch (e) { /* o telemóvel não deixou; a lista funciona na mesma */ }
   }

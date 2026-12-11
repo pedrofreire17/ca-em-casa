@@ -64,7 +64,10 @@
       if (!p.favoritoDe) p.favoritoDe = p.favorito ? perfis.slice() : [];
       if (!p.aceitePor) p.aceitePor = [];
       if (!p.dispensadoPor) p.dispensadoPor = [];
+      if (!p.gostaPor) p.gostaPor = [];
+      if (!p.naoGostaPor) p.naoGostaPor = [];
     }
+    for (const x of s.pessoas) if (!x.alergias) x.alergias = [];
     return s;
   }
   const eu = () => (window.Casas && Casas.perfil()) ? Casas.perfil().id : null;
@@ -115,6 +118,19 @@
       save();
     },
     onChange: fn => listeners.add(fn),
+    // 👍/👎 de cada pessoa: 1, -1 ou 0. Também move a pontuação que ajuda as sugestões.
+    gosto(p) { const me = eu() || 'local'; return (p.gostaPor || []).includes(me) ? 1 : (p.naoGostaPor || []).includes(me) ? -1 : 0; },
+    opinar(id, v) {
+      const p = state.pratos.find(x => x.id === id), me = eu() || 'local';
+      if (!p) return 0;
+      const antes = Store.gosto(p), novo = antes === v ? 0 : v;
+      p.gostaPor = (p.gostaPor || []).filter(x => x !== me); p.naoGostaPor = (p.naoGostaPor || []).filter(x => x !== me);
+      if (novo === 1) p.gostaPor.push(me); if (novo === -1) p.naoGostaPor.push(me);
+      p.pontos = (p.pontos || 0) + (novo - antes); save();
+      return novo;
+    },
+    // Funcionalidades em teste: o interruptor geral + um por funcionalidade (por telemóvel).
+    teste: id => !!(state.definicoes.testes && state.definicoes['teste_' + id] !== false),
     uid,
 
     // Pratos

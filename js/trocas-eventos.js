@@ -18,7 +18,7 @@
       <h2 class="t">Trocar ${esc(atual?.nome || '')}</h2>
       <div class="alts">${alts.map(a => `<button class="prato" data-escolher="${esc(a.p.id)}" aria-label="Escolher ${esc(a.p.nome)}">${arte(a.p)}<span class="rot"><small>${esc(a.porque)}</small><b>${esc(a.p.nome)}</b>${notaEur(a.p, true)}</span></button>`).join('')}</div>
       ${atual && Plano.escalao(atual) ? `<p class="mute" style="margin:0">Agora: ${esc(atual.nome)} ${notaEur(atual, true)}</p>` : ''}
-      <label class="campo">Ou escolher ${curso === 'sopa' ? 'outra sopa' : 'outro prato'}<select id="t-outro"><option value="">Escolher…</option>${[...pratos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}${Plano.escalao(p) ? ` · ${'€'.repeat(Plano.escalao(p))}` : ''}</option>`).join('')}</select></label>
+      <label class="campo">Ou escolher ${curso === 'sopa' ? 'outra sopa' : 'outro prato'}<select id="t-outro"><option value="">Escolher…</option>${[...pratos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<option value="${esc(p.id)}">${Plano.conflitos(p, r.pessoas).length ? '⚠ ' : ''}${esc(p.nome)}${Plano.escalao(p) ? ` · ${'€'.repeat(Plano.escalao(p))}` : ''}</option>`).join('')}</select></label>
       <div class="acoes"><button class="btn" data-acao="mais3">Outras 3 ideias</button><button class="btn" data-acao="fechar">Cancelar</button></div>
     </div></div>`;
     const escolher = novo => {

@@ -17,6 +17,7 @@ Ecrãs (todos partilham o mesmo espaço global, são scripts clássicos, sem imp
 - `hoje-refeicoes.js` ecrã Hoje, folha da refeição, restaurantes, preferidos, rotinas
 - `voz.js` pedidos por voz (desligado: `VOZ = false` em `arranque.js`)
 - `trocas-eventos.js` marcar feito, trocar prato, cliques do fluxo
+- `novidades.js` cartão «Continuar», 👍/👎, filas de pratos, semanas anteriores, alergias, versão de testes (`TESTES`, `Store.teste('id')`)
 - `pratos.js` ecrã Pratos, detalhe e edição de pratos
 - `copia-casas.js` cópia de segurança, «Quem está a usar?», perfis/casas
 - `familia-mais.js` partilha/convites, avisos, ajuda, guia, separador Mais

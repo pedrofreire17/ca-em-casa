@@ -23,6 +23,23 @@
         out.push({ id: `prep|${Plano.iso(dia)}|${l.texto}`, quando, titulo: 'Para amanhã', texto: l.texto });
       }
     }
+    // Todas as manhãs (8h30): o que há hoje e o que preparar (descongelar, pratos demorados), ligado às receitas.
+    if (Store.get().definicoes.avisoManha !== false) {
+      for (const data of datas) {
+        const doDia = plano.refeicoes.filter(r => r.data === data && r.estado === 'cozinhar' && !r.feito && porId[r.pratoId]);
+        if (!doDia.length) continue;
+        const [a, b, c] = data.split('-').map(Number);
+        const partes = [], prep = [];
+        for (const r of doDia) {
+          const p = porId[r.pratoId], ref = NOME[r.tipo];
+          partes.push(`${ref}: ${p.nome}`);
+          const cong = p.ingredientes.filter(i => i.seccao === 'Congelados' && !/ervilha/i.test(i.nome)).map(i => i.nome.toLowerCase());
+          if (cong.length) prep.push(`Tirar ${cong.join(' e ')} do congelador (${ref}).`);
+          if ((p.tempo || 0) >= 75) prep.push(`${p.nome} demora ${p.tempo} min: começar a tempo.`);
+        }
+        out.push({ id: `manha|${data}`, quando: new Date(a, b - 1, c, 8, 30).getTime(), titulo: 'Hoje em casa', texto: [partes.join(' · '), ...prep].join(' ') });
+      }
+    }
     // Refeições do dia: o almoço às 10h30, o jantar às 17h30.
     for (const r of plano.refeicoes) {
       if (r.feito || r.estado === 'fora') continue;

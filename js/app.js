@@ -13,6 +13,36 @@
   const UNIDADES = ['g', 'kg', 'ml', 'l', 'un', 'dente', 'molho', 'colher'];
   const mesAtual = new Date().getMonth() + 1;
 
+  // Visual "profissional" (à espera da aprovação do Pedro): ícones desenhados em vez de emojis
+  // e pratos com ícone por tipo de comida. Liga-se com ?visual=pro ou nas definições.
+  const pro = () => document.documentElement.dataset.visual === 'pro';
+  // Ícones de linha (vários desenhos da biblioteca Lucide, licença ISC).
+  const P_IC = {
+    sopa: '<path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"/><path d="M7 21h10"/><path d="M19.5 12 22 6"/><path d="M16.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.73 1.62"/><path d="M11.25 3c.27.1.8.53.74 1.36-.05.83-.93 1.2-.98 2.02-.06.78.33 1.24.72 1.62"/><path d="M6.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.74 1.62"/>',
+    takeaway: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    restos: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>',
+    fora: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    brilho: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+    relogio: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 4 3 6M19 4l2 2"/>',
+    frango: '<path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/>',
+    carne: '<circle cx="12.5" cy="8.5" r="2.5"/><path d="M12.5 2a6.5 6.5 0 0 0-6.22 4.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3A6.5 6.5 0 0 0 12.5 2Z"/><path d="m18.5 6 2.19 4.5a6.48 6.48 0 0 1 .31 2 6.49 6.49 0 0 1-2.6 5.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5"/>',
+    peixe: '<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/>',
+    marisco: '<path d="M20 6c-3-2-8-1-10 3-1.5 3 0 7 3 8"/><path d="M13 17c-2 1-5 1-7-1l-3 2M6 16l-2-4M9 16.5 8 20"/><path d="M20 6l1.5-2M20 6l2 1"/>',
+    massas: '<path d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M7 12c0-4 2-7 2-7M11 12c0-5 1-8 1-8M15 12c0-4 1.5-6 1.5-6"/>',
+    ovos: '<path d="M12 22c6.23-.05 7.87-5.57 7.5-10-.36-4.34-3.95-9.96-7.5-10-3.55.04-7.14 5.66-7.5 10-.37 4.43 1.27 9.95 7.5 10z"/>',
+    vegetariano: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+  };
+  const ic = (n, emoji, cls = '') => pro() ? `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P_IC[n]}</svg>` : emoji;
+  // Cores suaves por tipo de comida (fundo, ícone).
+  const TONS = { frango: ['#fff4e5', '#b4690e'], carne: ['#fdecec', '#b42318'], peixe: ['#e8f4fb', '#1570a6'], bacalhau: ['#f3f0e8', '#7a5c1e'], marisco: ['#fff0eb', '#c4320a'], massas: ['#fef7e6', '#a15c07'], ovos: ['#fefbe8', '#a16207'], vegetariano: ['#ecf8ef', '#1f7a3f'], sopas: ['#eef6ec', '#3f7a1f'] };
+  function arteLimpa(p) {
+    const t = tipoDeComida(p), [fundo, cor] = TONS[t] || TONS.carne;
+    const nIc = t === 'sopas' ? 'sopa' : t === 'bacalhau' ? 'peixe' : t;
+    return `<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" class="arte-limpa" style="background:${fundo};color:${cor}">
+      <circle cx="100" cy="75" r="44" fill="#fff" opacity="0.75"/>
+      <g transform="translate(76 51) scale(2)" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${P_IC[nIc]}</g></svg>`;
+  }
+
   let tab = 'inicio', filtro = 'nossos', tipoComida = 'todos', soFiltros = new Set(), pesquisa = '';
 
   /* ---------- Utilidades ---------- */
@@ -44,10 +74,13 @@
     r.toggleAttribute('data-escuro', !!d.escuro);
     r.toggleAttribute('data-contraste', !!d.contraste);
     r.toggleAttribute('data-botoes', !!d.botoes);
+    const qv = new URLSearchParams(location.search).get('visual');
+    r.dataset.visual = qv || d.visual || 'antigo';
   }
 
   // Imagem desenhada de um prato: fundo nas cores do prato, um prato visto de cima com comida.
   function arte(p) {
+    if (pro()) return arteLimpa(p);
     let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     const r = () => (h = (h * 16807) % 2147483647) / 2147483647;
     const cor = p.cor || CORES_TIPO[p.tipo] || CORES_TIPO.carne;
@@ -242,11 +275,11 @@
             return pp
               ? `<button class="gs-cel pin ${s.ativo ? '' : 'off'}" role="cell" data-p1-marca="${k}" aria-pressed="${!!tem}" aria-label="${rot}: ${esc(pp.nome)} ${tem ? 'come' : 'não come'}">${s.ativo ? `<span class="pin-ic">${tem ? '✓' : '+'}</span><span class="gs-info">${tem ? esc(pp.nome) : 'Tocar para juntar'}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`
               : `<button class="gs-cel ${s.ativo ? '' : 'off'}" role="cell" data-p1-quem="${k}" aria-label="${rot}: ${s.ativo ? esc(nomesPessoas(s.pessoas) || 'ninguém') + (s.sopa ? ', com sopa' : '') : 'não planear'}">
-            ${s.ativo ? `${s.pessoas.length ? avatares(s.pessoas, 5) : ''}${resumoQuem(s.pessoas)}<span class="gs-info">${s.pessoas.length} ${s.pessoas.length === 1 ? 'pessoa' : 'pessoas'}${s.sopa ? ' · 🥣 sopa' : ''}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`; }).join('')}</div>`; }).join('')}
+            ${s.ativo ? `${s.pessoas.length ? avatares(s.pessoas, 5) : ''}${resumoQuem(s.pessoas)}<span class="gs-info">${s.pessoas.length} ${s.pessoas.length === 1 ? 'pessoa' : 'pessoas'}${s.sopa ? ` · ${ic('sopa', '🥣', 'mini')} sopa` : ''}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`; }).join('')}</div>`; }).join('')}
       </div>
       <details class="bloco mais-op"><summary class="t">Mais opções: só almoços ou jantares, sopa, repetir</summary>
         <div class="etq-sel" style="margin-top:10px"><span class="rot-sopa">Refeições:</span><button class="chip" data-p1-atalho="tudo">Almoços e jantares</button><button class="chip" data-p1-atalho="almocos">Só almoços</button><button class="chip" data-p1-atalho="jantares">Só jantares</button></div>
-        <div class="etq-sel" role="group" aria-label="Sopa"><span class="rot-sopa">🥣 Sopa:</span><button class="chip" data-p1-sopa="todas">Em todas</button><button class="chip" data-p1-sopa="jantares">Aos jantares</button><button class="chip" data-p1-sopa="almocos">Aos almoços</button><button class="chip" data-p1-sopa="nenhuma">Sem sopa</button></div>
+        <div class="etq-sel" role="group" aria-label="Sopa"><span class="rot-sopa">${ic('sopa', '🥣', 'mini')} Sopa:</span><button class="chip" data-p1-sopa="todas">Em todas</button><button class="chip" data-p1-sopa="jantares">Aos jantares</button><button class="chip" data-p1-sopa="almocos">Aos almoços</button><button class="chip" data-p1-sopa="nenhuma">Sem sopa</button></div>
         ${anteriorParaRepetir() ? `<button class="btn" id="p1-repetir">↻ Repetir os pratos do plano anterior</button>` : ''}
         <p class="mute" style="margin:0">Para mudar uma refeição em particular (sopa, não planear), toque nela na grelha.</p>
       </details>
@@ -263,7 +296,7 @@
       <div class="etq-sel"><button class="chip grande" data-q-ativo="1" aria-pressed="${s.ativo}">Planear esta refeição</button><button class="chip grande" data-q-ativo="0" aria-pressed="${!s.ativo}">Não planear</button></div>
       ${s.ativo ? `<div class="pessoas-sel">${pessoas.map(p => `<button class="pessoa-b" data-q-pessoa="${esc(p.id)}" aria-pressed="${s.pessoas.includes(p.id)}">${avatar(p.id)}<span>${esc(p.nome)}</span></button>`).join('')}</div>
       <h3 class="t">Apetece sopa?</h3>
-      <div class="etq-sel"><button class="chip grande" data-q-sopa="1" aria-pressed="${!!s.sopa}">🥣 Com sopa</button><button class="chip grande" data-q-sopa="0" aria-pressed="${!s.sopa}">Só o prato</button></div>
+      <div class="etq-sel"><button class="chip grande" data-q-sopa="1" aria-pressed="${!!s.sopa}">${ic('sopa', '🥣', 'mini')} Com sopa</button><button class="chip grande" data-q-sopa="0" aria-pressed="${!s.sopa}">Só o prato</button></div>
       <h3 class="t">Atalhos</h3>
       <div class="acoes"><button class="btn" data-q="todos">Todos</button><button class="btn" data-q="base">Só ${esc(pessoas.filter(p => p.porDefeito).map(p => p.nome).join(' e ') || 'os de sempre')}</button></div>
       <h3 class="t">Usar o mesmo (pessoas e sopa) também em</h3>
@@ -347,10 +380,10 @@
     const estado = mae ? `Restos: ${p?.nome || ''}` : rest ? `Take away: ${rest.nome}` : r.estado !== 'cozinhar' ? ESTADOS[r.estado] : '';
     const filhas = plano.refeicoes.filter(x => x.estado === 'restos' && x.deId === r.id);
     return `<li class="ref ${r.feito ? 'feita' : ''}">
-      <button class="ref-img" data-ref="${r.id}" aria-label="Abrir ${esc(NOME_REF[r.tipo])}">${r.estado === 'cozinhar' && p ? arte(p) : `<span class="ref-ic">${r.estado === 'takeaway' ? '🥡' : r.estado === 'fora' ? '🍽' : '♻'}</span>`}</button>
+      <button class="ref-img" data-ref="${r.id}" aria-label="Abrir ${esc(NOME_REF[r.tipo])}">${r.estado === 'cozinhar' && p ? arte(p) : `<span class="ref-ic">${r.estado === 'takeaway' ? ic('takeaway', '🥡') : r.estado === 'fora' ? ic('fora', '🍽') : ic('restos', '♻')}</span>`}</button>
       <div class="ref-txt"><span class="over">${NOME_REF[r.tipo]}${r.feito ? ' · feito' : ''}</span>
         <b>${esc(estado || p?.nome || '—')}</b>
-        ${!estado && r.sopaId ? `<span class="sopa-l">🥣 ${esc(pratoPorId(r.sopaId)?.nome || 'Sopa')}${(() => { const a = plano.refeicoes.find(y => y.sopaId === r.sopaId); return a && a !== r ? ` <span class="mute">(feita ${a.data === r.data ? 'ao almoço' : esc(Plano.nomeDia(a.data).toLowerCase())})</span>` : ''; })()}${compacta ? '' : ` <button class="lnk" data-trocar-sopa="${r.id}">trocar sopa</button>`}</span>` : ''}
+        ${!estado && r.sopaId ? `<span class="sopa-l">${ic('sopa', '🥣', 'mini')} ${esc(pratoPorId(r.sopaId)?.nome || 'Sopa')}${(() => { const a = plano.refeicoes.find(y => y.sopaId === r.sopaId); return a && a !== r ? ` <span class="mute">(feita ${a.data === r.data ? 'ao almoço' : esc(Plano.nomeDia(a.data).toLowerCase())})</span>` : ''; })()}${compacta ? '' : ` <button class="lnk" data-trocar-sopa="${r.id}">trocar sopa</button>`}</span>` : ''}
         <span class="mute">${esc(nomesPessoas(r.pessoas))}${u.length ? ` · <span class="usa">Usa ${esc(u[0].toLowerCase())}</span>` : ''}</span>
         ${custoTxt}
         ${mae ? `<span class="mute">Feito ${esc(Plano.nomeDia(mae.data).toLowerCase())} ao ${NOME_REF[mae.tipo].toLowerCase()}</span>` : ''}
@@ -467,13 +500,13 @@
       <div class="topo-ini"><span class="t" style="font-size:calc(24px * var(--esc))">Cá em casa</span><span class="pill">${esc(new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'short' }))}</span></div>
       ${prox ? `<section class="hero${prox.estado === 'cozinhar' ? '' : ' hero-sem'}">${prox.estado === 'cozinhar' && p ? arte(p) : ''}
         <div class="txt"><span class="over">${esc(quando)} · ${esc(nomesPessoas(prox.pessoas))}</span>
-          <h1 class="t">${prox.estado === 'takeaway' ? '🥡 ' : ''}${esc(prox.estado === 'cozinhar' ? p?.nome : ESTADOS[prox.estado])}</h1>
-          ${prox.estado === 'cozinhar' && prox.sopaId ? `<span style="font-weight:800">🥣 Com ${esc((pratoPorId(prox.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
+          <h1 class="t">${prox.estado === 'takeaway' ? ic('takeaway', '🥡 ') : ''}${esc(prox.estado === 'cozinhar' ? p?.nome : ESTADOS[prox.estado])}</h1>
+          ${prox.estado === 'cozinhar' && prox.sopaId ? `<span style="font-weight:800">${ic('sopa', '🥣', 'mini')} Com ${esc((pratoPorId(prox.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
           ${p && prox.estado === 'cozinhar' ? `<span class="mute" style="font-weight:700">${p.tempo ? `${p.tempo} min` : ''}${p.marmita ? ' · Dá para marmitas' : ''}</span>` : ''}
           ${prox.estado === 'takeaway' ? (() => { const rest = restPorId(prox.restauranteId); return rest ? `<span style="font-weight:800">${esc(rest.nome)}${rest.pedido ? ` · ${esc(rest.pedido)}` : ''}</span><div class="acoes">${botoesEncomenda(rest)}</div>` : `<button class="btn" data-ref="${prox.id}">Escolher o restaurante</button>`; })() : ''}
           <div class="acoes" style="margin-top:4px"><button class="btn claro" data-feito="${prox.id}">✓ Já está feito</button>${p && prox.estado === 'cozinhar' ? `<button class="btn vidro" data-ver="${esc(p.id)}">Ver prato</button>` : ''}<button class="btn vidro" data-trocar="${prox.id}">Trocar</button></div></div></section>`
         : `<div class="cab"><h1 class="t">Semana terminada</h1></div><div class="bloco"><p>Todas as refeições planeadas estão feitas. Bom proveito!</p></div>`}
-      ${lemb.map(l => `<div class="aviso">⏰ ${esc(l.texto)}</div>`).join('')}
+      ${lemb.map(l => `<div class="aviso">${ic('relogio', '⏰')} ${esc(l.texto)}</div>`).join('')}
       <section class="bloco compra-prog"><div><span class="over">Compras${loja ? ` · ${esc(loja.nome)}` : ''}</span><div class="t" style="font-size:calc(22px * var(--esc))">${feitos} de ${itens.length} no carrinho</div>
         <div class="barra"><span style="width:${itens.length ? feitos / itens.length * 100 : 0}%"></span></div></div>
         <button class="btn" data-tab-ir="compras">Abrir lista</button></section>
@@ -498,7 +531,7 @@
         <h3 class="t">Quem come</h3>
         <div class="etq-sel">${pessoas.map(x => `<button class="chip grande" data-r-pessoa="${esc(x.id)}" aria-pressed="${r.pessoas.includes(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
         ${r.estado === 'cozinhar' ? `<h3 class="t">Sopa</h3>
-        <div class="etq-sel"><button class="chip grande" data-r-sopa="1" aria-pressed="${!!r.sopaId}">🥣 ${r.sopaId ? esc(pratoPorId(r.sopaId)?.nome || 'Com sopa') : 'Com sopa'}</button><button class="chip grande" data-r-sopa="0" aria-pressed="${!r.sopaId}">Sem sopa</button>${r.sopaId ? '<button class="btn" data-acao="trocar-sopa">Trocar sopa</button>' : ''}</div>` : ''}
+        <div class="etq-sel"><button class="chip grande" data-r-sopa="1" aria-pressed="${!!r.sopaId}">${ic('sopa', '🥣', 'mini')} ${r.sopaId ? esc(pratoPorId(r.sopaId)?.nome || 'Com sopa') : 'Com sopa'}</button><button class="chip grande" data-r-sopa="0" aria-pressed="${!r.sopaId}">Sem sopa</button>${r.sopaId ? '<button class="btn" data-acao="trocar-sopa">Trocar sopa</button>' : ''}</div>` : ''}
         ${r.estado === 'cozinhar' ? (() => {
           const depois = plano.refeicoes.filter(x => x !== r && (x.data > r.data || (x.data === r.data && r.tipo === 'almoco')) && (Plano.deIso ? true : true)).filter(x => (new Date(x.data) - new Date(r.data)) / 864e5 <= 3 && (x.estado !== 'restos' || x.deId === r.id) && x.estado !== 'takeaway' && x.estado !== 'fora').slice(0, 6);
           return `<h3 class="t">Cozinhar a dobrar</h3><p class="mute" style="margin:0">Fazer a mais e comer outra vez em:</p>
@@ -927,7 +960,7 @@
     const vista = VISTAS.find(v => v[0] === filtro)[1];
     ecra.innerHTML = `<div class="pag" style="gap:16px">
       <div class="cab"><h1 class="t">Pratos</h1>
-        <button class="btn pri full sugere" id="sugere">✨ Sugere-me um prato</button>
+        <button class="btn pri full sugere" id="sugere">${ic('brilho', '✨')} Sugere-me um prato</button>
         <label class="procura"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
           <input id="pesquisa" type="search" placeholder="Procurar entre ${pratos.length} pratos" value="${esc(pesquisa)}" aria-label="Procurar prato"></label>
         <div class="filtro-g"><span class="filtro-l">Mostrar</span><div class="seg" role="group" aria-label="Que pratos mostrar">${VISTAS.map(([k, t]) => `<button data-vista="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div></div>

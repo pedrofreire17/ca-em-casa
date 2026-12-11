@@ -26,6 +26,8 @@ with sync_playwright() as p:
         print('sync responde:', pg.evaluate("Sync.ligado()"))
         pg.screenshot(path=f'dep_{w}.png')
         ctx.close()
-    al=b.new_page().request.get(B+'.well-known/assetlinks.json'); print('assetlinks', al.status, al.headers.get('content-type'), 'pt.caemcasa.app' in al.text())
     b.close()
+import subprocess
+al=subprocess.run(['curl','-s','-i',B+'.well-known/assetlinks.json'],capture_output=True,text=True).stdout
+print('assetlinks', al.split()[1], 'application/json' in al, 'pt.caemcasa.app' in al)
 print('ERRORS', errs)

@@ -35,3 +35,6 @@ Ecrãs (todos partilham o mesmo espaço global, são scripts clássicos, sem imp
 
 ## Publicar
 Fazer commit na branch de trabalho, abrir PR para `main`; ao fazer merge o Vercel publica sozinho. Não pôr chaves (Supabase, Anthropic) no código; vão como variáveis de ambiente no Vercel.
+
+## APK Android
+`android/` é uma app simples com WebView que abre o site (sem TWA, sem dependências; a versão TWA falhava ao abrir no Samsung A15). Versão oficial: 1.3, testada em telemóvel real. Compilar: `KS_PASS=… ./gradlew assembleRelease` com `ca-em-casa.jks` (fora do git). O APK também está em `/ca-em-casa.apk` no site. Não há emulador neste ambiente: testar sempre num telemóvel real.

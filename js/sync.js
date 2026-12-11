@@ -4,7 +4,7 @@
 (function () {
   const URL = 'https://jnbiexzhokesdwmhlpcg.supabase.co';
   const CHAVE = 'sb_publishable_JJTgHexQWKQEREuX3xz3PQ_rlvH0wHh'; // chave pública (pode estar no código)
-  const K = 'cacasa.sync';
+  const K = window.Casas ? Casas.chave('cacasa.sync') : 'cacasa.sync';
   const LETRAS = 'abcdefghjkmnpqrstuvwxyz23456789';
 
   let cfg = null;
@@ -147,6 +147,15 @@
       Store.aplicarRemoto(res.dados); marcar('ok');
       return true;
     },
+    // Vê os dados de uma casa sem se juntar (para mostrar quem lá vive).
+    async espreitar(codigo) {
+      codigo = limpar(codigo);
+      if (codigo.length < 16) return null;
+      const [res] = await rpc('casa_obter', { p_codigo: codigo });
+      return res ? res.dados : null;
+    },
+    // O código guardado noutra casa deste telemóvel (para não a duplicar).
+    codigoDe(id) { try { const c = JSON.parse(localStorage.getItem(Casas.chave('cacasa.sync', id))); return c && c.codigo; } catch (e) { return null; } },
     sair() { cfg = null; guardarCfg(); marcar('desligado'); },
     agora: () => enviar().then(receber),
     _juntar: juntar,

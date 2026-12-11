@@ -1,5 +1,6 @@
 from playwright.sync_api import sync_playwright
-U='http://localhost:8765/index.html?guia=0'
+import os
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0&perfil=0')
 errs=[]
 def run(b, w, h, pre):
     pg=b.new_page(viewport={'width':w,'height':h})

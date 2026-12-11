@@ -25,6 +25,7 @@
     restos: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>',
     fora: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
     ajuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+    casa: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
     livro: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
     carrinho: '<path d="M3 4h2.5l2.2 11h11l2-8H6.4"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
     calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -125,8 +126,11 @@
     window.scrollTo(0, 0);
     if (inicial) history.replaceState({ tab, passo: passoAtual }, ''); else guardarNav();
   }
+  let escolherCasa = false; // ecrã "Quem está a usar?"
   function render() {
     aplicarDefinicoes();
+    document.documentElement.classList.toggle('a-escolher', escolherCasa);
+    if (escolherCasa) { renderEscolherCasa(); return; }
     ({ inicio: renderInicio, pratos: renderPratos, compras: renderCompras, mais: renderMais })[tab]();
   }
 
@@ -193,8 +197,9 @@
     r.terEmConta = pl.terEmConta || '';
     return r;
   }
+  const chipCasa = () => `<button class="casa-chip" id="mudar-casa" aria-label="${esc(Casas.perfil() ? Casas.perfil().nome + ', ' : '')}${esc(nomeCasaAtual())}. Mudar de pessoa ou de casa">${ic('casa', '🏠', 'mini')} ${Casas.perfil() ? `${esc(Casas.perfil().nome)} · ` : ''}${esc(nomeCasaAtual())} <span aria-hidden="true">▾</span></button>`;
   function cabPassos(n) {
-    return `<div class="cab"><h1 class="over">Planear · passo ${n} de 5: ${PASSOS[n - 1]}</h1>
+    return `<div class="cab">${n === 1 ? chipCasa() : ''}<h1 class="over">Planear · passo ${n} de 5: ${PASSOS[n - 1]}</h1>
       <ol class="passos" aria-label="Passos">${PASSOS.map((t, i) => i + 1 < n
         ? `<li class="feito"><button class="passo-b" data-ir-passo="${i + 1}" aria-label="Voltar ao passo ${i + 1}: ${t}"><span>✓</span>${t}</button></li>`
         : `<li ${i + 1 === n ? 'aria-current="step"' : ''}><span>${i + 1}</span>${t}</li>`).join('')}</ol></div>`;
@@ -588,7 +593,7 @@
     const nomeR = r => r.estado === 'cozinhar' || r.estado === 'restos' ? (pratoPorId(r.pratoId)?.nome || '—') : ESTADOS[r.estado];
     const acabou = !plano.refeicoes.some(r => r.data >= hojeIso && !r.feito);
     ecra.innerHTML = `<div class="pag" style="gap:18px">
-      <div class="topo-ini"><div><span class="over">${esc(hoje.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1 class="t hoje-t">Hoje</h1></div><button class="btn ajuda-b" id="ajuda" aria-label="Ajuda">${ic('ajuda', '?')} Ajuda</button></div>
+      <div class="topo-ini"><div><span class="over">${esc(hoje.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1 class="t hoje-t">Hoje</h1>${chipCasa()}</div><button class="btn ajuda-b" id="ajuda" aria-label="Ajuda">${ic('ajuda', '?')} Ajuda</button></div>
       ${deHoje.length ? deHoje.map(r => cartaoHoje(r, NOME_REF[r.tipo])).join('')
         : acabou ? `<div class="bloco"><h2 class="t">O plano acabou</h2><p class="mute">Todas as refeições planeadas já passaram. Façam o plano dos próximos dias.</p><button class="btn pri" id="nova-semana">Planear os próximos dias</button></div>`
         : `<div class="bloco"><h2 class="t">Hoje não há refeições planeadas</h2>${prox ? `<p class="mute">A próxima é ${esc(Plano.nomeDia(prox.data, true).toLowerCase())} ao ${NOME_REF[prox.tipo].toLowerCase()}: <b style="color:var(--ink)">${esc(nomeR(prox))}</b>.</p>` : ''}</div>`}
@@ -1265,6 +1270,115 @@
       <label class="btn" for="copia-ficheiro">Repor uma cópia</label><input type="file" id="copia-ficheiro" accept=".json,application/json" hidden></div>`;
   }
 
+  /* ---------- Perfis e casas: "Quem está a usar?" ---------- */
+  const avatarNome = (nome, i, cls = '') => `<span class="av ${cls}" style="--c:${CORES_PESSOA[i % CORES_PESSOA.length]}" aria-hidden="true">${esc(iniciais(nome))}</span>`;
+  const nomeCasaAtual = () => Casas.casa().nome;
+  const listaNomes = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : (a[0] || '');
+  function renderEscolherCasa() {
+    const casas = Casas.lista(), nomeDe = id => casas.find(c => c.id === id)?.nome || '';
+    if (escolherCasa === 'perfis' || escolherCasa === true) {
+      const perfis = Casas.perfis();
+      ecra.innerHTML = `<div class="pag escolher-casa">
+        <h1 class="t">Quem está a usar?</h1>
+        <div class="casas-g">${perfis.map((p, i) => `<button class="casa-b perfil-b ${Casas.perfil()?.id === p.id ? 'atual' : ''}" data-perfil="${esc(p.id)}">
+            ${avatarNome(p.nome, i, 'grande')}<b>${esc(p.nome)}</b><small>${esc(listaNomes(p.casas.map(nomeDe))) || 'Sem casa'}</small></button>`).join('')}
+          <button class="casa-b nova" id="perfil-novo"><span class="av mais grande">+</span><b>Novo perfil</b><small>Para mais alguém</small></button>
+        </div>
+      </div>`;
+      return;
+    }
+    const p = Casas.perfis().find(x => x.id === escolherCasa.perfil);
+    ecra.innerHTML = `<div class="pag escolher-casa">
+      <h1 class="t">Olá, ${esc(p?.nome || '')}!</h1>
+      <p class="mute">Que casa vão planear?</p>
+      <div class="casas-g">${(p?.casas || []).map(id => casas.find(c => c.id === id)).filter(Boolean).map(c => `<button class="casa-b ${c.id === Casas.atual() ? 'atual' : ''}" data-casa="${esc(c.id)}">
+          <span class="casa-avs">${c.pessoas.slice(0, 4).map((x, i) => avatarNome(x.nome, i)).join('') || ic('casa', '🏠')}</span>
+          <b>${esc(c.nome)}</b><small>${esc(listaNomes(c.pessoas.map(x => x.nome).slice(0, 4))) || 'Ainda sem pessoas'}${c.partilhada ? ' · partilhada' : ''}</small>
+        </button>`).join('')}
+        <button class="casa-b nova" id="casa-nova"><span class="casa-avs"><span class="av mais">+</span></span><b>Nova casa</b><small>Para planear outra casa</small></button>
+      </div>
+      <button class="btn" id="voltar-perfis">← Outra pessoa</button>
+    </div>`;
+  }
+  function fimEscolha() { escolherCasa = false; render(); window.scrollTo(0, 0); if (!Store.get().definicoes.vistoGuia) abrirGuia(0); }
+  function escolherPerfil(id) {
+    const p = Casas.perfis().find(x => x.id === id);
+    if (!p) return;
+    if (!p.casas.length) { editarPerfil(id); return; }
+    if (p.casas.length === 1) { if (!Casas.entrar(p.id, p.casas[0])) fimEscolha(); return; }
+    escolherCasa = { perfil: p.id }; render(); window.scrollTo(0, 0);
+  }
+  function escolherCasaId(id) {
+    const perfil = escolherCasa && escolherCasa.perfil ? escolherCasa.perfil : undefined;
+    if (!Casas.entrar(perfil, id)) fimEscolha();
+  }
+  function editarPerfil(id) {
+    const p = id ? Casas.perfis().find(x => x.id === id) : { nome: '', casas: [] };
+    const casas = Casas.lista();
+    folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-perfil"><div class="corpo">
+      <h2 class="t">${id ? 'Editar perfil' : 'Novo perfil'}</h2>
+      <label class="campo">Nome<input id="perfil-nome" required maxlength="30" value="${esc(p.nome)}" placeholder="Ex.: Edgar"></label>
+      <div class="campo" style="font-weight:800">Casas que planeia</div>
+      <div class="linhas" style="margin:0">${casas.map(c => `<label class="linha"><span>${esc(c.nome)}</span><input type="checkbox" data-perfil-casa="${esc(c.id)}" ${p.casas.includes(c.id) ? 'checked' : ''}></label>`).join('')}</div>
+      <label class="campo">Ou uma casa nova <span class="mute" style="font-weight:600">(opcional)</span><input id="perfil-casa-nova" maxlength="40" placeholder="Ex.: Casa do Pedro"></label>
+      <div class="acoes">${id ? '<button type="button" class="btn perigo" data-acao="apagar">Apagar perfil</button>' : ''}<button type="button" class="btn" data-acao="fechar">Cancelar</button><button class="btn pri">Guardar</button></div>
+    </div></form>`;
+    folha.onclick = e => {
+      const a = e.target.closest('[data-acao]')?.dataset.acao;
+      if (a === 'fechar') folha.close();
+      else if (a === 'apagar') confirmar(`Apagar o perfil ${p.nome}?`, 'As casas e os seus dados ficam iguais. Só deixa de aparecer este perfil.', 'Sim, apagar', 'Não').then(ok => { if (ok) { Casas.removerPerfil(id); render(); toast('Perfil apagado', false); } });
+    };
+    folha.onsubmit = e => {
+      e.preventDefault();
+      const nome = $('#perfil-nome').value.trim();
+      if (!nome) return;
+      const sel = [...folha.querySelectorAll('[data-perfil-casa]:checked')].map(x => x.dataset.perfilCasa);
+      const nova = $('#perfil-casa-nova').value.trim();
+      if (!sel.length && !nova) { toast('Escolham pelo menos uma casa', false); return; }
+      if (nova) { const c = Casas.criar({ nome: nova, pessoas: [nome], definicoes: { ...Store.get().definicoes, vistoGuia: true, avisos: false } }); if (c) sel.push(c); }
+      Casas.guardarPerfil({ id, nome, casas: sel });
+      folha.close(); toast(id ? 'Perfil guardado' : `Perfil de ${nome} criado`, false);
+    };
+    abrirFolha();
+  }
+  function novaCasa() {
+    const d = Store.get().definicoes, perfilId = escolherCasa && escolherCasa.perfil;
+    folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-casa"><div class="corpo">
+      <h2 class="t">Nova casa</h2>
+      <p class="mute" style="margin:0">Uma casa nova tem o seu plano, pratos e lista de compras. As outras casas ficam iguais.</p>
+      <label class="campo">Nome da casa<input id="casa-nome" required maxlength="40" placeholder="Ex.: Casa do Pedro"></label>
+      <label class="campo">Quem come lá normalmente<input id="casa-pessoas" placeholder="Ex.: Pedro, Xana"><span class="mute" style="font-weight:600">Nomes separados por vírgulas. Podem juntar mais depois.</span></label>
+      <div class="acoes"><button type="button" class="btn" data-acao="fechar">Cancelar</button><button class="btn pri">Criar e abrir</button></div>
+    </div></form>`;
+    folha.onclick = e => { if (e.target.closest('[data-acao=fechar]')) folha.close(); };
+    folha.onsubmit = e => {
+      e.preventDefault();
+      const nome = $('#casa-nome').value.trim();
+      if (!nome) return;
+      const pessoas = $('#casa-pessoas').value.split(/,|\se\s/).map(x => x.trim()).filter(Boolean).slice(0, 12);
+      const id = Casas.criar({ nome, pessoas, definicoes: { ...d, vistoGuia: true, avisos: false } });
+      if (!id) { toast('Não foi possível criar a casa', false); return; }
+      if (perfilId) { const p = Casas.perfis().find(x => x.id === perfilId); if (p && !p.casas.includes(id)) Casas.guardarPerfil({ ...p, casas: [...p.casas, id] }); }
+      folha.close();
+      Casas.entrar(perfilId || undefined, id);
+    };
+    abrirFolha();
+  }
+  function htmlCasas() {
+    const casas = Casas.lista(), atual = Casas.atual(), perfis = Casas.perfis(), nomeDe = id => casas.find(c => c.id === id)?.nome || '';
+    return `<h2 class="sub t" id="perfis">Perfis e casas</h2>
+      <div class="bloco">
+        <p style="margin:0">Ao abrir a app aparece «Quem está a usar?». Cada perfil abre as suas casas.${Casas.perfil() ? ` Agora: <b>${esc(Casas.perfil().nome)}</b> na <b>${esc(nomeCasaAtual())}</b>.` : ''}</p>
+        <button class="btn pri full" data-mudar-perfil="1">Mudar de pessoa ou de casa</button>
+        <div class="linhas" style="margin:0">${perfis.map((p, i) => `<div class="linha"><span style="display:flex;gap:10px;align-items:center">${avatarNome(p.nome, i)}<span><span class="nome">${esc(p.nome)}</span><br><span class="mute">${esc(listaNomes(p.casas.map(nomeDe))) || 'Sem casa'}</span></span></span><button class="btn" style="min-height:44px" data-editar-perfil="${esc(p.id)}">Editar</button></div>`).join('')}</div>
+        <button class="btn full" id="perfil-novo">+ Novo perfil</button>
+        <h3 class="t" style="margin:8px 0 0">Esta casa</h3>
+        <form id="f-nome-casa" class="add" style="margin:0"><input id="nome-casa" maxlength="40" value="${esc(nomeCasaAtual())}" aria-label="Nome desta casa"><button class="btn">Mudar o nome</button></form>
+        ${casas.length > 1 ? `<h3 class="t" style="margin:8px 0 0">Outras casas neste telemóvel</h3><div class="linhas" style="margin:0">${casas.filter(c => c.id !== atual).map(c => `<div class="linha"><span><span class="nome">${esc(c.nome)}</span><br><span class="mute">${esc(listaNomes(c.pessoas.map(p => p.nome).slice(0, 4)))}</span></span><div class="ops"><button class="btn pri" style="min-height:44px" data-casa="${esc(c.id)}">Abrir</button><button class="btn perigo" style="min-height:44px" data-rm-casa="${esc(c.id)}">Tirar</button></div></div>`).join('')}</div>` : ''}
+        <button class="btn full" id="casa-nova">+ Nova casa</button>
+      </div>`;
+  }
+
   /* ---------- A família: partilhar os dados entre telemóveis ---------- */
   function textoEstado() {
     const e = Sync.estado(), u = Sync.ultimaVez();
@@ -1302,18 +1416,26 @@
     render();
   }
   // Ecrã de quem abre o link do convite: escolhe quem é e entra.
-  function abrirConvite(codigo) {
-    const ps = Store.get().pessoas;
+  async function abrirConvite(codigo, remotas) {
+    if (!remotas) {
+      folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo"><h2 class="t">Juntar-se à família</h2><p class="mute" style="margin:0">A abrir o convite…</p></div></div>`;
+      folha.onclick = null; if (!folha.open) abrirFolha();
+      let dados = null;
+      try { dados = await Sync.espreitar(codigo); } catch (e) { folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo"><h2 class="t">Sem ligação</h2><p style="margin:0">Para abrir o convite é preciso internet. Tentem outra vez com rede.</p><div class="acoes"><button type="button" class="btn pri" data-acao="fechar">Fechar</button></div></div></div>`; folha.onclick = ev => { if (ev.target.closest('[data-acao=fechar]')) folha.close(); }; return; }
+      if (!dados) { Sync.limparLink(); folha.close(); toast('Este convite já não é válido. Peçam um novo.', false); setTimeout(desistirCasaVazia, 1500); return; }
+      return abrirConvite(codigo, Array.isArray(dados.pessoas) && dados.pessoas.length ? dados.pessoas : Store.get().pessoas);
+    }
+    const ps = remotas;
     folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo">
       <h2 class="t">Juntar-se à família</h2>
       <p style="margin:0">Este telemóvel vai passar a ver o mesmo plano e a mesma lista que o resto da família.</p>
       <p class="t" style="margin:6px 0 0">Quem vai usar este telemóvel?</p>
-      <div class="quem-sou">${ps.map(p => `<button type="button" class="pessoa-b" data-sou="${esc(p.id)}">${avatar(p.id)}<span>${esc(p.nome)}</span></button>`).join('')}</div>
+      <div class="quem-sou">${ps.map((p, i) => `<button type="button" class="pessoa-b" data-sou="${esc(p.id)}">${avatarNome(p.nome, i)}<span>${esc(p.nome)}</span></button>`).join('')}</div>
       <div class="acoes"><button type="button" class="btn" data-acao="fechar">Agora não</button></div>
     </div></div>`;
     folha.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.acao === 'fechar') { Sync.limparLink(); folha.close(); return; }
+      if (b.dataset.acao === 'fechar') { Sync.limparLink(); folha.close(); desistirCasaVazia(); return; }
       if (b.dataset.sou) {
         b.disabled = true;
         let ok = false;
@@ -1323,7 +1445,25 @@
         if (ok) { passoAtual = null; mudarTab('inicio'); if (!Store.get().definicoes.vistoGuia) abrirGuia(0); }
       }
     };
-    abrirFolha();
+    if (!folha.open) abrirFolha();
+  }
+
+  // Casa criada só para um convite que não chegou a ser aceite: volta à anterior e tira-a.
+  function desistirCasaVazia() {
+    if (Sync.ligado() || !Casas.varias() || Store.get().pessoas.length) return;
+    const vazia = Casas.atual(), outra = Casas.perfil()?.casas.find(c => c !== vazia) || Casas.lista().find(c => c.id !== vazia)?.id;
+    if (outra) { Casas.mudar(outra); Casas.remover(vazia); }
+  }
+  // Convite para uma casa: se este telemóvel já tem outra casa com dados, o convite abre como casa nova.
+  function tratarConvite(convite) {
+    const st = Store.get(), temDados = !!(st.plano || st.historico.length || st.pratos.some(p => p.proprio));
+    const jaCa = Casas.lista().find(c => Sync.codigoDe(c.id) === convite);
+    if (Sync.codigo() === convite) { Sync.limparLink(); toast('Já estão nesta casa', false); }
+    else if (jaCa) Casas.mudar(jaCa.id);
+    else if (Sync.ligado() || temDados) {
+      const id = Casas.criar({ nome: '', pessoas: [], definicoes: { ...st.definicoes, avisos: false } });
+      if (id) Casas.mudar(id, '#casa=' + convite); else abrirConvite(convite);
+    } else abrirConvite(convite);
   }
 
   /* ---------- Avisos, ajuda e guia da primeira vez ---------- */
@@ -1341,6 +1481,7 @@
     ['Como faço o plano da semana?', 'No Início, toque em "Planear". Escolha os dias e quem come em cada refeição. Diga se há alguma coisa a aproveitar (por exemplo, uma abóbora que vos deram). A app sugere os pratos. Depois escolha o supermercado e a lista fica pronta.'],
     ['Como troco um prato?', 'Toque em "Trocar" ao lado do prato. Aparecem 3 ideias; toque na que quiser. Também pode escolher qualquer prato da lista em baixo.'],
     ['Como digo quem vem comer?', 'Ao planear, toque na pessoa e depois nas refeições em que ela vem. Num plano já feito, toque na imagem da refeição e escolha quem come.'],
+    ['Como mudo de pessoa ou de casa?', 'No Início, toque no botão com o seu nome e a casa (em cima). Aparece «Quem está a usar?»: toque em quem é. Quem planeia mais de uma casa escolhe a seguir qual. Em Mais, na parte "Perfis e casas", pode criar perfis e casas novas.'],
     ['Onde vejo a receita?', 'No Início, no cartão da refeição de hoje, toque em "Receita". Também está em cada prato, em Pratos. Podem mudar a receita em "Editar prato", um passo por linha.'],
     ['Como guardo uma cópia dos dados?', 'Em Mais, na parte "Cópia de segurança", toque em "Guardar uma cópia". Fica um ficheiro nas transferências. Para voltar atrás, toque em "Repor uma cópia" e escolha esse ficheiro.'],
     ['Como uso a lista no supermercado?', 'Em Compras, toque em "Estou na loja". A letra fica grande e o ecrã não se apaga. Vá tocando no que põe no carrinho: passa para o fundo da lista.'],
@@ -1391,6 +1532,7 @@
     const tog = (k, t) => `<label class="linha">${t}<input type="checkbox" data-def="${k}" ${d[k] ? 'checked' : ''}></label>`;
     ecra.innerHTML = `<div class="pag" style="gap:16px">
       <div class="cab"><h1 class="t">Mais</h1></div>
+      ${htmlCasas()}
       ${htmlFamilia()}
 
       <h2 class="sub t" id="pessoas">Quem come</h2>
@@ -1453,8 +1595,9 @@
     if (fc) fc.onsubmit = async e => {
       e.preventDefault();
       const c = $('#fam-codigo').value.trim().replace(/.*casa=/, '');
-      if (c) abrirConvite(c);
+      if (c) tratarConvite(c.toLowerCase().replace(/[^a-z0-9]/g, ''));
     };
+    $('#f-nome-casa').onsubmit = e => { e.preventDefault(); const n = $('#nome-casa').value.trim(); if (n) { Store.definirNomeCasa(n); toast('Nome guardado'); } };
     $('#copia-ficheiro').onchange = e => { reporCopia(e.target.files[0]); e.target.value = ''; };
     $('#f-opiniao').onsubmit = e => { e.preventDefault(); const t = $('#op-texto').value.trim(); if (t) { Store.darOpiniao(t, $('#op-quem').value); toast('Obrigado! Opinião guardada'); } };
   }
@@ -1465,6 +1608,13 @@
     if (!t) return;
     if (t.dataset.ver) verPrato(t.dataset.ver);
     else if (t.dataset.receita) verPrato(t.dataset.receita, true);
+    else if (t.dataset.casa) escolherCasaId(t.dataset.casa);
+    else if (t.id === 'casa-nova') novaCasa();
+    else if (t.id === 'mudar-casa' || t.id === 'voltar-perfis' || t.dataset.mudarPerfil) { escolherCasa = 'perfis'; render(); window.scrollTo(0, 0); }
+    else if (t.dataset.perfil) escolherPerfil(t.dataset.perfil);
+    else if (t.id === 'perfil-novo') editarPerfil(null);
+    else if (t.dataset.editarPerfil) editarPerfil(t.dataset.editarPerfil);
+    else if (t.dataset.rmCasa) { const c = Casas.lista().find(x => x.id === t.dataset.rmCasa); confirmar(`Tirar «${c?.nome}» deste telemóvel?`, c?.partilhada ? 'A casa continua no telemóvel da família. Para a voltar a ter aqui, abram outra vez o convite.' : 'Os dados desta casa são apagados deste telemóvel. Guardem antes uma cópia de segurança se a quiserem manter.', 'Sim, tirar', 'Não').then(ok => { if (ok && Casas.remover(t.dataset.rmCasa)) { render(); toast('Casa tirada deste telemóvel', false); } }); }
     else if (t.id === 'copia-guardar') guardarCopia(false);
     else if (t.id === 'copia-enviar') guardarCopia(true);
     else if (t.id === 'copia-depois') { Store.definir('lembrarCopia', Date.now() + 7 * DIA_MS); }
@@ -1537,6 +1687,7 @@
   mudarTab('inicio', true);
   const convite = Sync.codigoDoLink();
   if (new URLSearchParams(location.search).get('guia') === '0' && !Store.get().definicoes.vistoGuia) Store.get().definicoes.vistoGuia = true;
-  if (convite) { if (Sync.codigo() === convite) Sync.limparLink(); else abrirConvite(convite); }
+  if (convite) tratarConvite(convite);
+  else if (Casas.precisaEscolher() && new URLSearchParams(location.search).get('perfil') !== '0') { escolherCasa = 'perfis'; render(); }
   else if (!Store.get().definicoes.vistoGuia) abrirGuia(0);
 }

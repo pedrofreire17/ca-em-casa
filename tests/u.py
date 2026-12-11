@@ -1,5 +1,6 @@
 from playwright.sync_api import sync_playwright
-U='http://localhost:8765/index.html?guia=0'
+import os
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0&perfil=0')
 errs=[]
 def pratos(pg): return pg.evaluate("JSON.parse(localStorage.getItem('refeicoes.v1')).plano?.refeicoes.map(r=>r.pratoId)")
 with sync_playwright() as p:

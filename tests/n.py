@@ -9,6 +9,7 @@ with sync_playwright() as p:
         c=b.new_context(viewport={'width':w,'height':h}); c.grant_permissions(['notifications'], origin=B.split('/index')[0])
         pg=c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
         pg.goto(B); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
+        print('quem está a usar:', pg.locator('.perfil-b').count()); pg.click('[data-perfil=dino]'); pg.wait_for_timeout(500)
         print('guia aberto:', pg.locator('dialog[open] .guia').count(), pg.locator('dialog h2').inner_text())
         pg.screenshot(path=pre+'1_guia.png')
         for i in range(4): pg.click('dialog [data-g]:not([data-g=fim])'); pg.wait_for_timeout(150)

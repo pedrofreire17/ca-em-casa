@@ -1,7 +1,7 @@
 # Custos: escala €/€€/€€€, custo por refeição/dia/plano, orçamento, custo escrito à mão.
 from playwright.sync_api import sync_playwright
 import os
-U=os.environ.get('URL','http://localhost:8765/index.html?guia=0')
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0&perfil=0')
 errs=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'))

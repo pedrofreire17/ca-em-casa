@@ -1,7 +1,7 @@
 # Partilha entre dois telemóveis: A (Pedro, computador) cria a casa, B (Fátima, telemóvel) entra pelo link.
 from playwright.sync_api import sync_playwright
 import os
-U=os.environ.get('URL','http://localhost:8765/index.html?guia=0')
+U=os.environ.get('URL','http://localhost:8765/index.html?guia=0&perfil=0')
 errs=[]
 def nova(b,w,h):
     c=b.new_context(viewport={'width':w,'height':h}); pg=c.new_page()

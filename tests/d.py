@@ -10,7 +10,7 @@ with sync_playwright() as p:
         pg=ctx.new_page()
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
-        r=pg.goto(B+'?guia=0'); pg.wait_for_timeout(2500)
+        r=pg.goto(B+'?guia=0&perfil=0'); pg.wait_for_timeout(2500)
         hd=r.headers; print(w,'CSP:', 'content-security-policy' in hd, '| nosniff:', hd.get('x-content-type-options'))
         sw=pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!(r&&r.active))")
         print('sw ativo:', sw, '| fonte Inter carregada:', pg.evaluate("document.fonts.check('700 16px Inter')"))

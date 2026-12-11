@@ -1,7 +1,7 @@
 // Camada de dados. Por agora guarda no próprio telemóvel (localStorage).
 // A partilha com a família (Supabase) está em js/sync.js e usa aplicarRemoto().
 (function () {
-  const KEY = 'refeicoes.v1';
+  const KEY = window.Casas ? Casas.chave('refeicoes.v1') : 'refeicoes.v1';
 
   const PESSOAS_BASE = [
     { id: 'pai', nome: 'Dino', porDefeito: true, porcao: 1 },
@@ -157,6 +157,7 @@
     // Opiniões para o Pedro
     darOpiniao(texto, quem) { state.opinioes.unshift({ id: uid(), texto, quem, quando: new Date().toISOString(), estado: 'nova' }); save(); },
 
+    definirNomeCasa(n) { state.nomeCasa = String(n || '').trim().slice(0, 40); save(); },
     definirHabito(k, v) { state.habitos[k] = !!v; save(); },
     // Orçamento da família por semana (€), partilhado; 0 = sem orçamento.
     definirOrcamento(v) { state.orcamento = v > 0 ? Math.round(v * 100) / 100 : 0; save(); },

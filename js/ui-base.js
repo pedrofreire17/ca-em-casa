@@ -113,7 +113,7 @@
   const porIdPratos = () => Object.fromEntries(Store.get().pratos.map(p => [p.id, p]));
   const custosDoPlano = () => { const { pratos, pessoas, plano, restaurantes } = Store.get(); return Plano.custos(pratos, pessoas, plano, restaurantes); };
   const cartao = (p, sub) => `<button class="prato" data-ver="${esc(p.id)}" aria-label="${esc(p.nome)}">${arte(p)}
-      ${p.favorito ? '<span class="fav" aria-hidden="true">♥</span>' : ''}${Plano.escalao(p) ? `<span class="eur-tag" aria-hidden="true">${'€'.repeat(Plano.escalao(p))}</span>` : ''}
+      ${Store.ehFav(p) ? '<span class="fav" aria-hidden="true">♥</span>' : ''}${Plano.escalao(p) ? `<span class="eur-tag" aria-hidden="true">${'€'.repeat(Plano.escalao(p))}</span>` : ''}
       <span class="rot">${sub ? `<small>${esc(sub)}</small>` : ''}<b>${esc(p.nome)}</b></span></button>`;
   const fila = (titulo, lista, subFn) => lista.length ? `<section class="fila"><div class="fila-cab"><h2 class="t">${titulo}</h2><span>${lista.length} ${lista.length === 1 ? 'prato' : 'pratos'}</span></div>
       <div class="rolo">${lista.map(p => cartao(p, subFn ? subFn(p) : '')).join('')}</div></section>` : '';

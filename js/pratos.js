@@ -45,7 +45,7 @@
   const VISTAS = [['nossos', 'Os nossos'], ['todos', 'Todos'], ['favoritos', '♥ Favoritos']];
   const TIPOS_COMIDA = [['frango', 'Frango e peru'], ['carne', 'Carne'], ['peixe', 'Peixe'], ['bacalhau', 'Bacalhau'], ['marisco', 'Marisco e polvo'], ['massas', 'Massas e arroz'], ['ovos', 'Ovos'], ['vegetariano', 'Vegetariano'], ['sopas', 'Sopas']];
   const SO = [['barato', '€ Em conta'], ['leve', 'Leves'], ['epoca', 'Da época'], ['marmita', 'Marmitas']];
-  const nossos = p => p.habitual || p.proprio || p.favorito;
+  const nossos = p => Store.ativo(p) && (p.habitual || p.proprio || Store.ehFav(p));
   function tipoDeComida(p) {
     const n = norm(p.nome);
     if (Plano.eSopa(p)) return 'sopas';
@@ -61,7 +61,7 @@
   function passaFiltro(p) {
     if (pesquisa && !norm(p.nome).includes(norm(pesquisa))) return false;
     if (!pesquisa && filtro === 'nossos' && !nossos(p)) return false;
-    if (filtro === 'favoritos' && !p.favorito) return false;
+    if (filtro === 'favoritos' && !Store.ehFav(p)) return false;
     if (tipoComida !== 'todos' && tipoDeComida(p) !== tipoComida) return false;
     for (const f of soFiltros) {
       if (f === 'barato' && Plano.escalao(p) !== 1) return false;
@@ -73,7 +73,11 @@
   }
   function renderPratos() {
     const { pratos } = Store.get();
-    const lista = pratos.filter(passaFiltro).sort((a, b) => (b.favorito - a.favorito) || a.nome.localeCompare(b.nome, 'pt'));
+    const lista = pratos.filter(p => passaFiltro(p) && !Store.sugerido(p)).sort((a, b) => (Store.ehFav(b) - Store.ehFav(a)) || a.nome.localeCompare(b.nome, 'pt'));
+    const nomePerfil = id => (Casas.perfis().find(x => x.id === id) || {}).nome || 'alguém';
+    // Pratos criados por outras pessoas ficam como sugestão até serem aceites.
+    const sug = pratos.filter(p => Store.sugerido(p) && (!pesquisa || norm(p.nome).includes(norm(pesquisa))));
+    const blocoSug = sug.length && filtro !== 'favoritos' ? `<section class="grupo-tipo"><h2 class="sub t">Sugeridos para ti <span class="mute">${sug.length}</span></h2>${sug.map(p => `<div class="sug-linha" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--linha,#e5e7eb)"><button class="lnk" data-ver="${esc(p.id)}" style="text-align:left"><b>${esc(p.nome)}</b><br><small class="mute">Sugerido por ${esc(nomePerfil(p.criadoPor))}</small></button><span style="display:flex;gap:8px"><button class="btn pri" data-sug="sim" data-id="${esc(p.id)}">Adicionar</button><button class="btn" data-sug="nao" data-id="${esc(p.id)}">Agora não</button></span></div>`).join('')}</section>` : '';
     const sub = p => `${TIPOS[p.tipo]}${p.tempo ? ` · ${p.tempo} min` : ''}`;
     const grelha = l => `<div class="grelha">${l.map(p => cartao(p, sub(p))).join('')}</div>`;
     // Sem tipo escolhido, os pratos aparecem arrumados por tipo de comida.
@@ -92,7 +96,7 @@
         <p class="mute resumo-f" role="status">${pesquisa ? `A procurar em todos os pratos: ${lista.length}` : `${vista}${tipoComida !== 'todos' ? ` · ${TIPOS_COMIDA.find(x => x[0] === tipoComida)[1]}` : ''}${soFiltros.size ? ` · só ${SO.filter(x => soFiltros.has(x[0])).map(x => x[1].replace('€ ', '').toLowerCase()).join(', ')}` : ''}: ${lista.length} ${lista.length === 1 ? 'prato' : 'pratos'}`}${filtro !== 'nossos' || tipoComida !== 'todos' || soFiltros.size ? ' · <button class="lnk" id="limpar-f">Limpar filtros</button>' : ''}</p>
         <button class="btn full" id="novo">+ Adicionar um prato nosso</button>
       </div>
-      ${corpo}
+      ${blocoSug}${corpo}
     </div>`;
     const inp = $('#pesquisa');
     inp.addEventListener('input', () => { pesquisa = inp.value; const pos = inp.selectionStart; renderPratos(); const n = $('#pesquisa'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -128,7 +132,7 @@
           <p class="mute" style="margin:0;font-weight:700">Custo estimado: <b style="color:var(--ink)">${eur(total)}</b> (${eur(total / porcoes)} por porção). ${+p.custoManual > 0 ? 'Valor escrito por vocês.' : 'Preços médios aproximados.'}</p>
           <h3 class="t" id="receita">Modo de preparação</h3>
           ${passos.length ? `<ol class="passos-r">${passos.map((t, n) => `<li><label><input type="checkbox" aria-label="Passo ${n + 1} feito"><span>${esc(t)}</span></label></li>`).join('')}</ol><p class="mute" style="margin:0">Toquem em cada passo à medida que o fazem.</p>` : `<p class="mute" style="margin:0">Ainda não há receita. Podem escrevê-la em «Editar prato».</p>`}
-          <div class="acoes"><button class="btn ${p.favorito ? 'pri' : ''}" data-acao="fav">${p.favorito ? '♥ Favorito' : '♡ Favorito'}</button><button class="btn" data-acao="editar">Editar prato</button></div>
+          <div class="acoes"><button class="btn ${Store.ehFav(p) ? 'pri' : ''}" data-acao="fav">${Store.ehFav(p) ? '♥ Favorito' : '♡ Favorito'}</button><button class="btn" data-acao="editar">Editar prato</button></div>
         </div></div>`;
     };
     folha.onclick = e => {

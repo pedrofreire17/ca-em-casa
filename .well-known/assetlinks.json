@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "pt.caemcasa.app",
+    "sha256_cert_fingerprints": ["9C:EA:6D:7A:C7:0E:CC:B4:1F:B8:9B:28:49:39:6D:82:40:68:21:A3:BC:13:33:AD:ED:E9:57:23:BC:CD:2D:33"]
+  }
+}]

@@ -18,7 +18,7 @@ async function mostrarAvisos() {
   const agora = Date.now();
   for (const a of lista) {
     if (vistos.has(a.id) || a.quando > agora || a.quando < agora - 6 * 36e5) continue;
-    await self.registration.showNotification(a.titulo, { body: a.texto, icon: 'icon.svg', badge: 'icon.svg', tag: a.id });
+    await self.registration.showNotification(a.titulo, { body: a.texto, icon: 'icon-192.png', badge: 'icon-192.png', tag: a.id });
     vistos.add(a.id);
   }
   await c.put('./avisos-vistos.json', new Response(JSON.stringify([...vistos].slice(-300))));

@@ -29,8 +29,4 @@ python3 tests/p.py   # quem come por pessoa e escolher os dias
 
 ## Estrutura
 
-- `js/dishes.js`: catálogo de pratos e sopas, preços médios.
-- `js/store.js`: dados (pessoas, pratos, plano, rotinas, preferidos, opiniões).
-- `js/plano.js`: gerar o plano, alternativas, sopas, lista de compras, lembretes.
-- `js/app.js`: ecrãs.
-- `styles.css`: desenho (variáveis no topo, modo escuro opcional).
+Ver `CLAUDE.md` (mapa de ficheiros e convenções). Ecrãs em `js/*.js` por funcionalidade; desenho em `styles.css`.

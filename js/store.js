@@ -51,7 +51,7 @@
     const base = new Map(window.PRATOS_BASE.map(p => [p.id, p]));
     for (const p of s.pratos) {
       const b = base.get(p.id);
-      if (b) for (const k of ['epoca', 'tempo', 'marmita', 'cor', 'categoria', 'habitual', 'leve', 'pesado', 'travessa', 'assado']) if (p[k] === undefined) p[k] = b[k];
+      if (b) for (const k of ['epoca', 'tempo', 'marmita', 'cor', 'categoria', 'habitual', 'leve', 'pesado', 'travessa', 'assado', 'preparacao']) if (p[k] === undefined) p[k] = b[k];
       if (b && p.ingredientes) for (const i of p.ingredientes) if (!i.seccao) { const bi = b.ingredientes.find(x => x.nome === i.nome); if (bi) i.seccao = bi.seccao; }
     }
     const ids = new Set(s.pratos.map(p => p.id));
@@ -87,6 +87,12 @@
       pilha.length = 0; // não desfazer por cima das mudanças dos outros
       try { localStorage.setItem(KEY, ultimo); } catch (e) { /* ignorar */ }
       listeners.forEach(fn => fn(state, 'remoto'));
+    },
+    // Repor uma cópia de segurança: substitui os dados (pode desfazer), mantém as definições deste telemóvel.
+    repor(dados) {
+      const def = state.definicoes;
+      state = normalizar({ ...JSON.parse(JSON.stringify(dados)), definicoes: def });
+      save();
     },
     onChange: fn => listeners.add(fn),
     uid,

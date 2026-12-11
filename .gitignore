@@ -5,3 +5,4 @@ __pycache__/
 !/icon-192.png
 !/icon-512.png
 !android/app/src/main/res/**/*.png
+!/apple-touch-icon.png

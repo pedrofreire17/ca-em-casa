@@ -4,14 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cá em casa</title>
-<meta name="claude:search" content="App de planeamento de refeições em família: quem come em cada refeição numa grelha da semana, sopa e prato, plano com trocas, lista de compras por supermercado, rotinas, marmitas e definições de acessibilidade. Visual limpo e claro.">
+<meta name="description" content="Cá em casa: planear as refeições da família, receitas e lista de compras.">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -31,13 +30,12 @@
 <dialog id="folha"></dialog>
 
 <script src="js/dishes.js"></script>
+<script src="js/receitas.js"></script>
 <script src="js/store.js"></script>
 <script src="js/plano.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/avisos.js"></script>
 <script src="js/app.js"></script>
-<script>
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-</script>
+<script src="js/registo.js"></script>
 </body>
 </html>

@@ -1,12 +1,15 @@
 // Guarda a app no telemóvel para abrir sem rede.
-const CACHE = 'ca-em-casa-v8';
-const FICHEIROS = ['./', './index.html', './styles.css', './js/dishes.js', './js/store.js', './js/plano.js', './js/sync.js', './js/avisos.js', './js/app.js', './icon.svg', './manifest.webmanifest'];
+const CACHE = 'ca-em-casa-v9';
+const FICHEIROS = ['./', './index.html', './styles.css', './js/dishes.js', './js/receitas.js', './js/store.js', './js/plano.js', './js/sync.js', './js/avisos.js', './js/app.js', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './manifest.webmanifest', './js/registo.js', './fonts/inter-400.woff2', './fonts/inter-600.woff2', './fonts/inter-700.woff2', './fonts/inter-800.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHEIROS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== AVISOS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  // Rede primeiro (para ver sempre a versão nova), cache quando não há rede.
-  e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
+  // Rede primeiro (para ver sempre a versão nova); sem rede, ou rede muito lenta (4 s), usa a cópia guardada.
+  const daCache = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
+  const daRede = fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); } return r; });
+  const lenta = new Promise(res => setTimeout(res, 4000)).then(daCache);
+  e.respondWith(Promise.race([daRede.catch(daCache), lenta.then(r => r || daRede)]).then(r => r || daRede).catch(daCache));
 });
 
 // Avisos: a app guarda a lista (avisos.json); aqui mostram-se os que já chegaram à hora, uma vez cada.

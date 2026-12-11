@@ -25,6 +25,7 @@
     restos: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>',
     fora: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
     ajuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+    livro: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
     carrinho: '<path d="M3 4h2.5l2.2 11h11l2-8H6.4"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
     calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     brilho: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
@@ -104,8 +105,10 @@
   // Escala de preço de um prato: €, €€ ou €€€ (as que faltam ficam esbatidas).
   const notaEur = (p, comTexto) => {
     const e = Plano.escalao(p); if (!e) return '';
-    return `<span class="eur" title="${Plano.NOMES_ESCALAO[e]}: cerca de ${eur(Plano.custoPrato(p))} por pessoa" aria-label="${Plano.NOMES_ESCALAO[e]}, cerca de ${eur(Plano.custoPrato(p))} por pessoa"><span aria-hidden="true">${'€'.repeat(e)}<span class="eur-x">${'€'.repeat(3 - e)}</span></span>${comTexto ? ` <span class="eur-t">${Plano.NOMES_ESCALAO[e]} · ${eur(Plano.custoPrato(p))}/pessoa</span>` : ''}</span>`;
+    return `<span class="eur" role="img" title="${Plano.NOMES_ESCALAO[e]}: cerca de ${eur(Plano.custoPrato(p))} por pessoa" aria-label="${Plano.NOMES_ESCALAO[e]}, cerca de ${eur(Plano.custoPrato(p))} por pessoa"><span aria-hidden="true">${'€'.repeat(e)}<span class="eur-x">${'€'.repeat(3 - e)}</span></span>${comTexto ? ` <span class="eur-t">${Plano.NOMES_ESCALAO[e]} · ${eur(Plano.custoPrato(p))}/pessoa</span>` : ''}</span>`;
   };
+  const kcalTxt = n => n ? `≈ ${Math.round(n).toLocaleString('pt-PT')} kcal` : '';
+  const porIdPratos = () => Object.fromEntries(Store.get().pratos.map(p => [p.id, p]));
   const custosDoPlano = () => { const { pratos, pessoas, plano, restaurantes } = Store.get(); return Plano.custos(pratos, pessoas, plano, restaurantes); };
   const cartao = (p, sub) => `<button class="prato" data-ver="${esc(p.id)}" aria-label="${esc(p.nome)}">${arte(p)}
       ${p.favorito ? '<span class="fav" aria-hidden="true">♥</span>' : ''}${Plano.escalao(p) ? `<span class="eur-tag" aria-hidden="true">${'€'.repeat(Plano.escalao(p))}</span>` : ''}
@@ -191,7 +194,7 @@
     return r;
   }
   function cabPassos(n) {
-    return `<div class="cab"><span class="over">Planear · passo ${n} de 5</span>
+    return `<div class="cab"><h1 class="over">Planear · passo ${n} de 5: ${PASSOS[n - 1]}</h1>
       <ol class="passos" aria-label="Passos">${PASSOS.map((t, i) => i + 1 < n
         ? `<li class="feito"><button class="passo-b" data-ir-passo="${i + 1}" aria-label="Voltar ao passo ${i + 1}: ${t}"><span>✓</span>${t}</button></li>`
         : `<li ${i + 1 === n ? 'aria-current="step"' : ''}><span>${i + 1}</span>${t}</li>`).join('')}</ol></div>`;
@@ -273,14 +276,14 @@
       ${pp ? `<section class="pintar" aria-live="polite">${avatar(pp.id)}<div><b>A marcar ${esc(pp.nome)}</b><span>Toque nas refeições em que ${esc(pp.nome)} come.</span></div>
         <div class="pintar-at"><button class="chip" data-p1-todas="todas">Todas</button><button class="chip" data-p1-todas="almocos">Almoços</button><button class="chip" data-p1-todas="jantares">Jantares</button><button class="chip" data-p1-todas="fds">Fim de semana</button><button class="chip" data-p1-todas="nenhuma">Nenhuma</button></div>
         <button class="btn pri" data-p1-pintar="${esc(pp.id)}">Feito</button></section>` : ''}
-      <div class="grelha-sem ${pp ? 'a-pintar' : ''}" role="table" aria-label="Quem come em cada refeição">
-        <div class="gs-cab" role="row"><span role="columnheader"></span><span role="columnheader">Almoço</span><span role="columnheader">Jantar</span></div>
-        ${dias.map(d => { const [dn, num] = Plano.nomeDia(d).split(' '); return `<div class="gs-lin" role="row"><div class="gs-dia" role="rowheader"><small>${d === Plano.iso(new Date()) ? 'Hoje' : esc(dn)}</small><b>${num}</b></div>
+      <div class="grelha-sem ${pp ? 'a-pintar' : ''}" role="group" aria-label="Quem come em cada refeição">
+        <div class="gs-cab" aria-hidden="true"><span></span><span>Almoço</span><span>Jantar</span></div>
+        ${dias.map(d => { const [dn, num] = Plano.nomeDia(d).split(' '); return `<div class="gs-lin"><div class="gs-dia" aria-hidden="true"><small>${d === Plano.iso(new Date()) ? 'Hoje' : esc(dn)}</small><b>${num}</b></div>
           ${['almoco', 'jantar'].map(t => { const k = chave(d, t), s = r.slots[k], tem = pp && s.ativo && s.pessoas.includes(pp.id);
             const rot = `${esc(Plano.nomeDia(d, true))}, ${NOME_REF[t]}`;
             return pp
-              ? `<button class="gs-cel pin ${s.ativo ? '' : 'off'}" role="cell" data-p1-marca="${k}" aria-pressed="${!!tem}" aria-label="${rot}: ${esc(pp.nome)} ${tem ? 'come' : 'não come'}">${s.ativo ? `<span class="pin-ic">${tem ? '✓' : '+'}</span><span class="gs-info">${tem ? esc(pp.nome) : 'Tocar para juntar'}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`
-              : `<button class="gs-cel ${s.ativo ? '' : 'off'}" role="cell" data-p1-quem="${k}" aria-label="${rot}: ${s.ativo ? esc(nomesPessoas(s.pessoas) || 'ninguém') + (s.sopa ? ', com sopa' : '') : 'não planear'}">
+              ? `<button class="gs-cel pin ${s.ativo ? '' : 'off'}"  data-p1-marca="${k}" aria-pressed="${!!tem}" aria-label="${rot}: ${esc(pp.nome)} ${tem ? 'come' : 'não come'}">${s.ativo ? `<span class="pin-ic">${tem ? '✓' : '+'}</span><span class="gs-info">${tem ? esc(pp.nome) : 'Tocar para juntar'}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`
+              : `<button class="gs-cel ${s.ativo ? '' : 'off'}"  data-p1-quem="${k}" aria-label="${rot}: ${s.ativo ? esc(nomesPessoas(s.pessoas) || 'ninguém') + (s.sopa ? ', com sopa' : '') : 'não planear'}">
             ${s.ativo ? `${s.pessoas.length ? avatares(s.pessoas, 5) : ''}${resumoQuem(s.pessoas)}<span class="gs-info">${s.pessoas.length} ${s.pessoas.length === 1 ? 'pessoa' : 'pessoas'}${s.sopa ? ` · ${ic('sopa', '🥣', 'mini')} sopa` : ''}</span>` : '<span class="gs-nao">Não planear</span>'}</button>`; }).join('')}</div>`; }).join('')}
       </div>
       <details class="bloco mais-op"><summary class="t">Mais opções: só almoços ou jantares, sopa, repetir</summary>
@@ -417,7 +420,7 @@
         <b>${esc(estado || p?.nome || '—')}</b>
         ${!estado && r.sopaId ? `<span class="sopa-l">${ic('sopa', '🥣', 'mini')} ${esc(pratoPorId(r.sopaId)?.nome || 'Sopa')}${(() => { const a = plano.refeicoes.find(y => y.sopaId === r.sopaId); return a && a !== r ? ` <span class="mute">(feita ${a.data === r.data ? 'ao almoço' : esc(Plano.nomeDia(a.data).toLowerCase())})</span>` : ''; })()}${compacta ? '' : ` <button class="lnk" data-trocar-sopa="${r.id}">trocar sopa</button>`}</span>` : ''}
         <span class="mute">${esc(nomesPessoas(r.pessoas))}${u.length ? ` · <span class="usa">Usa ${esc(u[0].toLowerCase())}</span>` : ''}</span>
-        ${custoTxt}
+        ${custoTxt}${(() => { const k = Plano.kcalRef(r, porIdPratos()); return k ? `<span class="kcal-l mute">${kcalTxt(k)} por pessoa</span>` : ''; })()}
         ${mae ? `<span class="mute">Feito ${esc(Plano.nomeDia(mae.data).toLowerCase())} ao ${NOME_REF[mae.tipo].toLowerCase()}</span>` : ''}
         ${filhas.length || +r.marmitas ? `<span class="extra-l">${filhas.length ? `Fazer a dobrar: dá também para ${filhas.map(x => `${esc(Plano.nomeDia(x.data).split(' ')[0])} ${NOME_REF[x.tipo].toLowerCase()}`).join(', ')}` : ''}${filhas.length && +r.marmitas ? ' · ' : ''}${+r.marmitas ? `+${r.marmitas} ${+r.marmitas === 1 ? 'marmita' : 'marmitas'}` : ''}</span>` : ''}</div>
       ${compacta ? '' : `<button class="btn troca" data-trocar="${r.id}" aria-label="Trocar ${esc(p?.nome || '')}">Trocar</button>`}
@@ -426,7 +429,7 @@
   function listaPlano(compacta) {
     const plano = Store.get().plano, C = custosDoPlano();
     const dias = [...new Set(plano.refeicoes.map(r => r.data))];
-    return dias.map(d => `<section class="dia"><h3 class="t">${esc(Plano.nomeDia(d, true))}${d === Plano.iso(new Date()) ? ' · hoje' : ''}${C.porDia[d] ? `<span class="dia-custo">≈ ${eur(C.porDia[d])}</span>` : ''}</h3>
+    return dias.map(d => `<section class="dia"><h3 class="t">${esc(Plano.nomeDia(d, true))}${d === Plano.iso(new Date()) ? ' · hoje' : ''}${C.porDia[d] ? `<span class="dia-custo">≈ ${eur(C.porDia[d])}</span>` : ''}${(() => { const pid = porIdPratos(), k = plano.refeicoes.filter(r => r.data === d).reduce((t, r) => t + Plano.kcalRef(r, pid), 0); return k ? `<span class="dia-kcal">${kcalTxt(k)}/pessoa</span>` : ''; })()}</h3>
       <ul class="refs">${plano.refeicoes.filter(r => r.data === d).map(r => linhaRefeicao(r, compacta, C)).join('')}</ul></section>`).join('');
   }
   // Quanto vai custar: total, compras, take away, por dia, por pessoa e o orçamento.
@@ -475,7 +478,8 @@
   // Link para ver o produto no site da loja: o link guardado no preferido, ou a pesquisa do site.
   function linkProduto(i, loja) {
     if (!loja?.pesquisa) return '';
-    return i.link || loja.pesquisa(i.preferido || i.nome);
+    const ok = i.link && i.link.toLowerCase().startsWith(loja.site.toLowerCase());
+    return ok ? i.link : loja.pesquisa(i.preferido || i.nome);
   }
   function btnVerLoja(i, loja) {
     const url = linkProduto(i, loja);
@@ -489,7 +493,7 @@
     const custo = itens.reduce((s, i) => s + i.custo, 0);
     let sec = '', corpo = '';
     for (const i of itens) {
-      if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h3 class="sec t">${esc(i.seccao)}</h3><ul class="compras">`; sec = i.seccao; }
+      if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h2 class="sec t">${esc(i.seccao)}</h2><ul class="compras">`; sec = i.seccao; }
       const m = !!plano.marcados[i.chave];
       corpo += `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}${i.pratos.size ? `<small>${esc([...i.pratos].join(', '))}</small>` : ''}</span><b>${esc(i.texto)}</b></label>${btnVerLoja(i, loja)}${!i.extra && loja ? `<button class="pref-b" data-pref="${esc(i.nome)}" aria-label="Produto preferido para ${esc(i.nome)}">${i.preferido ? '★' : '☆'}</button>` : ''}</li>`;
     }
@@ -500,7 +504,7 @@
         <div><span class="over">${esc(loja ? loja.nome : 'Sem loja escolhida')}</span><div class="t" style="font-size:calc(28px * var(--esc))">Cerca de ${eur(custo)}</div><span class="mute">Preços médios aproximados</span>${(() => { const ta = plano.refeicoes.filter(r => r.estado === 'takeaway').reduce((t, r) => t + (+restPorId(r.restauranteId)?.custo || 0), 0); return ta ? `<br><span class="mute">Mais ${eur(ta)} em take away</span>` : ''; })()}</div></section>
       <div style="margin:0 16px"><button class="btn pri full modo-loja-b" id="modo-loja">${ic('carrinho', '🛒')} Estou na loja: modo loja</button></div>
       <div class="acoes" style="margin:0 16px">
-        <a class="btn" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(Plano.textoWhatsApp(itens, loja?.nome, plano.marcados))}">Enviar por WhatsApp</a>
+        <a class="btn" style="background:#15803d;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(Plano.textoWhatsApp(itens, loja?.nome, plano.marcados))}">Enviar por WhatsApp</a>
         ${loja ? `<a class="btn" href="${loja.site}" target="_blank" rel="noopener">Promoções ${esc(loja.nome)}</a>` : ''}
         <button class="btn" data-ir="4">Mudar de loja</button></div>
       <form class="add" id="f-extra"><input id="extra" placeholder="Acrescentar: detergente, fruta…" aria-label="Acrescentar à lista"><button class="btn pri">Juntar</button></form>
@@ -524,13 +528,13 @@
     const loja = Plano.LOJAS.find(l => l.id === plano.loja);
     const li = i => { const m = !!plano.marcados[i.chave]; return `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}</span><b>${esc(i.texto)}</b></label>${btnVerLoja(i, loja)}</li>`; };
     let sec = '', corpo = '';
-    for (const i of falta) { if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h3 class="sec t">${esc(i.seccao)}</h3><ul class="compras loja-l">`; sec = i.seccao; } corpo += li(i); }
+    for (const i of falta) { if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h2 class="sec t">${esc(i.seccao)}</h2><ul class="compras loja-l">`; sec = i.seccao; } corpo += li(i); }
     if (sec) corpo += '</ul>';
     return `<div class="pag modo-loja" style="gap:14px">
-      <div class="loja-topo"><div><span class="over">${esc(loja ? loja.nome : 'Compras')}</span><div class="t loja-conta">${falta.length ? `Faltam ${falta.length}` : 'Está tudo!'}</div><span class="mute">${ja.length} de ${itens.length} no carrinho${trinco ? ' · ecrã sempre ligado' : ''}</span></div>
+      <div class="loja-topo"><div><span class="over">${esc(loja ? loja.nome : 'Compras')}</span><h1 class="t loja-conta">${falta.length ? `Faltam ${falta.length}` : 'Está tudo!'}</h1><span class="mute">${ja.length} de ${itens.length} no carrinho${trinco ? ' · ecrã sempre ligado' : ''}</span></div>
         <button class="btn" id="sair-loja">Sair</button></div>
       <div class="lista-c">${corpo || '<p class="vazio" style="font-size:calc(22px * var(--esc))">Já têm tudo. Boas compras!</p>'}
-      ${ja.length ? `<h3 class="sec t">Já no carrinho (${ja.length})</h3><ul class="compras loja-l ja">${ja.map(li).join('')}</ul>` : ''}</div>
+      ${ja.length ? `<h2 class="sec t">Já no carrinho (${ja.length})</h2><ul class="compras loja-l ja">${ja.map(li).join('')}</ul>` : ''}</div>
     </div>`;
   }
   function entrarModoLoja() { modoLoja = true; document.documentElement.classList.add('em-loja'); ligarEcra(true).then(() => render()); render(); window.scrollTo(0, 0); }
@@ -567,8 +571,8 @@
         ${r.sopaId && r.estado !== 'takeaway' && r.estado !== 'fora' ? `<span class="hoje-l">${ic('sopa', '🥣', 'mini')} Com ${esc((pratoPorId(r.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
         ${mae ? `<span class="hoje-l mute">Do ${NOME_REF[mae.tipo].toLowerCase()} ${mae.data === Plano.iso(new Date()) ? 'de hoje' : `de ${esc(Plano.nomeDia(mae.data, true).toLowerCase())}`}</span>` : ''}
         ${rest ? `<span class="hoje-l">${esc(rest.nome)}${rest.pedido ? ` · ${esc(rest.pedido)}` : ''}</span>` : r.estado === 'takeaway' ? `<button class="btn" data-ref="${r.id}">Escolher o restaurante</button>` : ''}
-        <span class="hoje-l mute">${esc(nomesPessoas(r.pessoas))}</span>
-        <div class="acoes">${r.feito ? `<button class="btn" data-feito="${r.id}">Afinal ainda não</button>` : `<button class="btn pri" data-feito="${r.id}">✓ Já está feito</button>`}<button class="btn" data-trocar="${r.id}">Trocar</button>${rest ? botoesEncomenda(rest) : ''}</div>
+        <span class="hoje-l mute">${esc(nomesPessoas(r.pessoas))}${(() => { const k = Plano.kcalRef(r, porIdPratos()); return k ? ` · ${kcalTxt(k)} por pessoa` : ''; })()}</span>
+        <div class="acoes">${r.feito ? `<button class="btn" data-feito="${r.id}">Afinal ainda não</button>` : `<button class="btn pri" data-feito="${r.id}">✓ Já está feito</button>`}<button class="btn" data-trocar="${r.id}">Trocar</button>${(r.estado === 'cozinhar') && p?.preparacao?.length ? `<button class="btn" data-receita="${esc(p.id)}">${ic('livro', '📖')} Receita</button>` : ''}${rest ? botoesEncomenda(rest) : ''}</div>
       </div></section>`;
   }
   function renderAcompanhamento() {
@@ -590,6 +594,7 @@
         : `<div class="bloco"><h2 class="t">Hoje não há refeições planeadas</h2>${prox ? `<p class="mute">A próxima é ${esc(Plano.nomeDia(prox.data, true).toLowerCase())} ao ${NOME_REF[prox.tipo].toLowerCase()}: <b style="color:var(--ink)">${esc(nomeR(prox))}</b>.</p>` : ''}</div>`}
       ${lemb.map(l => `<div class="aviso">${ic('relogio', '⏰')} ${esc(l.texto)}</div>`).join('')}
       ${deAmanha.length ? `<p class="amanha"><span class="over">Amanhã</span> ${deAmanha.map(r => `${NOME_REF[r.tipo]}: <b>${esc(nomeR(r))}</b>`).join(' · ')}</p>` : ''}
+      ${precisaCopia() ? `<section class="bloco lembra-copia" aria-label="Cópia de segurança"><h2 class="t">Guardar uma cópia de segurança?</h2><p class="mute" style="margin:0">Já passou um mês. Fica um ficheiro com os vossos pratos, receitas e planos, para o caso de mudarem de telemóvel.</p><div class="acoes"><button class="btn pri" id="copia-guardar">Guardar cópia</button><button class="btn" id="copia-depois">Agora não</button></div></section>` : ''}
       <div class="atalhos">
         <button class="atalho" data-tab-ir="compras">${ic('carrinho', '🛒')}<span><b>Lista de compras</b><small>${feitos} de ${itens.length} no carrinho</small></span></button>
         <button class="atalho" id="ver-semana" aria-expanded="${verSemana}">${ic('calendario', '📅')}<span><b>${verSemana ? 'Esconder a semana' : 'Ver a semana toda'}</b><small>${plano.refeicoes.filter(r => r.feito).length} de ${plano.refeicoes.length} refeições feitas</small></span></button>
@@ -1083,7 +1088,7 @@
   }
 
   /* ---------- Detalhe de um prato ---------- */
-  function verPrato(id) {
+  function verPrato(id, irReceita) {
     const p = Store.get().pratos.find(x => x.id === id);
     if (!p) return;
     let porcoes = porcoesBase();
@@ -1096,6 +1101,8 @@
         return (int ? int + (fr ? ' ' : '') : '') + fr || '0';
       };
       const total = Plano.custoPrato(p) * porcoes;
+      const kc = Plano.kcalPrato(p);
+      const passos = (p.preparacao || []).filter(Boolean);
       const tags = [TIPOS[p.tipo], p.proprio ? 'Nosso' : p.origem === 'tradicional' ? 'Tradicional' : 'Outros', p.tempo ? `${p.tempo} min` : '', daEpoca(p) ? 'Da época' : '', p.marmita ? 'Bom para marmitas' : ''].filter(Boolean);
       folha.innerHTML = `<div class="folha">
         <div class="topo-img">${arte(p)}<button class="fechar" data-acao="fechar" aria-label="Fechar">✕</button></div>
@@ -1105,8 +1112,11 @@
           <div class="passo"><span style="font-weight:800">Porções</span><div>
             <button data-acao="menos" aria-label="Menos uma porção">−</button><output aria-live="polite">${q(porcoes)}</output><button data-acao="mais" aria-label="Mais uma porção">+</button></div></div>
           <h3 class="t">Ingredientes</h3>
-          <ul class="ings">${p.ingredientes.map(i => `<li><span>${esc(i.nome)}</span><b>${qu(i.qtd * porcoes, i.unidade)} ${esc(i.unidade)}</b></li>`).join('')}</ul>
+          <ul class="ings">${p.ingredientes.map(i => `<li><span>${esc(i.nome)}</span><b>${qu(i.qtd * porcoes, i.unidade)} ${esc(['dente', 'molho', 'colher'].includes(i.unidade) && i.qtd * porcoes > 1 ? i.unidade + 's' : i.unidade)}</b></li>`).join('')}</ul>
+          ${kc ? `<p class="mute kcal-p" style="margin:0;font-weight:700">Calorias: <b style="color:var(--ink)">${kcalTxt(kc)}</b> por porção. ${+p.kcalManual > 0 ? 'Valor escrito por vocês.' : 'Estimativa pelos ingredientes.'}</p>` : ''}
           <p class="mute" style="margin:0;font-weight:700">Custo estimado: <b style="color:var(--ink)">${eur(total)}</b> (${eur(total / porcoes)} por porção). ${+p.custoManual > 0 ? 'Valor escrito por vocês.' : 'Preços médios aproximados.'}</p>
+          <h3 class="t" id="receita">Modo de preparação</h3>
+          ${passos.length ? `<ol class="passos-r">${passos.map((t, n) => `<li><label><input type="checkbox" aria-label="Passo ${n + 1} feito"><span>${esc(t)}</span></label></li>`).join('')}</ol><p class="mute" style="margin:0">Toquem em cada passo à medida que o fazem.</p>` : `<p class="mute" style="margin:0">Ainda não há receita. Podem escrevê-la em «Editar prato».</p>`}
           <div class="acoes"><button class="btn ${p.favorito ? 'pri' : ''}" data-acao="fav">${p.favorito ? '♥ Favorito' : '♡ Favorito'}</button><button class="btn" data-acao="editar">Editar prato</button></div>
         </div></div>`;
     };
@@ -1122,6 +1132,7 @@
     desenhar();
     abrirFolha();
     folha.scrollTop = 0;
+    if (irReceita) requestAnimationFrame(() => $('#receita')?.scrollIntoView({ block: 'start' }));
   }
 
   /* ---------- Editar / novo prato ---------- */
@@ -1144,6 +1155,7 @@
             <label class="check" style="align-self:end"><input type="checkbox" id="p-marmita" ${p.marmita ? 'checked' : ''}> Bom para marmitas</label>
           </div>
           <label class="campo">Custo por pessoa (€) <span class="mute" style="font-weight:700">Deixe vazio para a app calcular pelos ingredientes${(() => { const v = Plano.custoPrato({ ...p, custoManual: 0 }); return v ? ` (≈ ${eur(v)})` : ''; })()}</span><input id="p-custo" type="number" min="0" step="0.1" inputmode="decimal" value="${+p.custoManual > 0 ? esc(p.custoManual) : ''}"></label>
+          <label class="campo">Calorias por porção <span class="mute" style="font-weight:700">Deixe vazio para a app calcular${(() => { const v = Plano.kcalPrato({ ...p, kcalManual: 0 }); return v ? ` (${kcalTxt(v)})` : ''; })()}</span><input id="p-kcal" type="number" min="0" step="1" inputmode="numeric" value="${+p.kcalManual > 0 ? esc(p.kcalManual) : ''}"></label>
           <div class="campo" style="font-weight:800">Meses da época <span class="mute" style="font-weight:700">(nenhum = todo o ano)</span></div>
           <div class="meses">${MESES.map((m, n) => `<label><input type="checkbox" data-mes="${n + 1}" ${(p.epoca || []).includes(n + 1) ? 'checked' : ''}>${m}</label>`).join('')}</div>
           <h3 class="t">Ingredientes</h3>
@@ -1156,6 +1168,8 @@
               <select class="sec-sel" data-i="${n}" data-k="seccao" aria-label="Zona do supermercado">${SECCOES.map(s => `<option ${x.seccao === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
             </div>`).join('')}
           <button type="button" class="btn full" data-acao="add-ing">+ Ingrediente</button>
+          <h3 class="t">Modo de preparação</h3>
+          <label class="campo"><span class="mute" style="font-weight:700">Um passo por linha.</span><textarea id="p-prep" rows="7" placeholder="Ex.: Aloure a cebola em azeite.">${esc((p.preparacao || []).join('\n'))}</textarea></label>
           <div class="acoes"><button type="button" class="btn" data-acao="cancelar">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
           ${orig ? `<button type="button" class="btn perigo full" data-acao="apagar">${confirmar ? 'Tocar outra vez para apagar' : 'Apagar prato'}</button>` : ''}
         </div></form>`;
@@ -1168,6 +1182,8 @@
       p.tempo = parseInt($('#p-tempo').value, 10) || 0;
       p.marmita = $('#p-marmita').checked;
       p.custoManual = +String($('#p-custo').value).replace(',', '.') || 0;
+      p.kcalManual = parseInt($('#p-kcal').value, 10) || 0;
+      p.preparacao = $('#p-prep').value.split('\n').map(x => x.trim()).filter(Boolean);
       p.epoca = [...folha.querySelectorAll('[data-mes]:checked')].map(el => +el.dataset.mes);
       folha.querySelectorAll('[data-i]').forEach(el => { p.ingredientes[+el.dataset.i][el.dataset.k] = el.dataset.k === 'qtd' ? el.value.replace(',', '.') : el.value; });
     };
@@ -1198,6 +1214,57 @@
     folha.scrollTop = 0;
   }
 
+  /* ---------- Cópia de segurança ---------- */
+  const DIA_MS = 864e5;
+  function textoCopia() {
+    const { definicoes: d, ...dados } = JSON.parse(JSON.stringify(Store.get()));
+    return JSON.stringify({ app: 'ca-em-casa', formato: 1, criada: new Date().toISOString(), dados }, null, 1);
+  }
+  function nomeCopia() { return `ca-em-casa-copia-${Plano.iso(new Date())}.json`; }
+  async function guardarCopia(enviar) {
+    const txt = textoCopia(), nome = nomeCopia();
+    const fich = new File([txt], nome, { type: 'application/json' });
+    if (enviar && navigator.canShare && navigator.canShare({ files: [fich] })) {
+      try { await navigator.share({ files: [fich], title: 'Cópia de segurança Cá em casa' }); }
+      catch (e) { if (e.name === 'AbortError') return; }
+    } else {
+      const url = URL.createObjectURL(fich), a = document.createElement('a');
+      a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    Store.definir('ultimaCopia', Date.now());
+    toast(enviar ? 'Cópia pronta a enviar' : 'Cópia guardada nas transferências');
+  }
+  function lerCopia(texto) {
+    let j; try { j = JSON.parse(texto); } catch (e) { return null; }
+    const d = j && j.app === 'ca-em-casa' ? j.dados : null;
+    return d && Array.isArray(d.pratos) && Array.isArray(d.pessoas) ? { dados: d, criada: j.criada } : null;
+  }
+  async function reporCopia(ficheiro) {
+    if (!ficheiro) return;
+    if (ficheiro.size > 5e6) { toast('Este ficheiro não é uma cópia da app'); return; }
+    const c = lerCopia(await ficheiro.text());
+    if (!c) { toast('Este ficheiro não é uma cópia da app'); return; }
+    const quando = c.criada ? new Date(c.criada).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }) : 'uma data antiga';
+    const ok = await confirmar('Repor esta cópia?', `A cópia é de ${quando}. Os pratos, o plano e as listas de agora são trocados pelos da cópia${Sync.ligado() ? ', também nos telemóveis da família' : ''}. Pode desfazer logo a seguir.`, 'Sim, repor', 'Não');
+    if (!ok) return;
+    Store.repor(c.dados);
+    toast('Cópia reposta');
+  }
+  function precisaCopia() {
+    const d = Store.get().definicoes, agora = Date.now();
+    if (!d.copiaDesde) { Store.definir('copiaDesde', agora); return false; }
+    if (d.lembrarCopia && agora < d.lembrarCopia) return false;
+    return agora - (d.ultimaCopia || d.copiaDesde) > 30 * DIA_MS;
+  }
+  function htmlCopia() {
+    const u = Store.get().definicoes.ultimaCopia;
+    return `<p style="margin:0">Guarda tudo (pratos, receitas, plano, listas, preferidos) num ficheiro. Se mudarem de telemóvel ou algo correr mal, podem repor a cópia.</p>
+      <p class="mute" style="margin:0">${u ? `Última cópia: ${esc(new Date(u).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }))}.` : 'Ainda não guardaram nenhuma cópia neste telemóvel.'} A app lembra uma vez por mês.</p>
+      <div class="acoes"><button class="btn pri" id="copia-guardar">Guardar uma cópia</button>${'share' in navigator ? '<button class="btn" id="copia-enviar">Enviar cópia (WhatsApp, email…)</button>' : ''}
+      <label class="btn" for="copia-ficheiro">Repor uma cópia</label><input type="file" id="copia-ficheiro" accept=".json,application/json" hidden></div>`;
+  }
+
   /* ---------- A família: partilhar os dados entre telemóveis ---------- */
   function textoEstado() {
     const e = Sync.estado(), u = Sync.ultimaVez();
@@ -1220,7 +1287,7 @@
       <div class="bloco">
         <p class="fam-estado ${st.cls}" role="status"><span class="ponto"></span>${esc(st.txt)}</p>
         ${p ? `<p class="mute" style="margin:0">Este telemóvel é do(a) ${esc(p.nome)}.</p>` : ''}
-        <a class="btn full" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" id="fam-convite" href="https://wa.me/?text=${encodeURIComponent('Abre este link para teres o plano das refeições no teu telemóvel (Cá em casa):\n' + Sync.link())}">Convidar por WhatsApp</a>
+        <a class="btn full" style="background:#15803d;color:#fff" target="_blank" rel="noopener" id="fam-convite" href="https://wa.me/?text=${encodeURIComponent('Abre este link para teres o plano das refeições no teu telemóvel (Cá em casa):\n' + Sync.link())}">Convidar por WhatsApp</a>
         <button class="btn full" id="fam-copiar">Copiar link do convite</button>
         <details class="mais-op"><summary class="t">Mais opções</summary>
           <p class="mute">Código da casa: <code class="codigo">${esc(Sync.codigo())}</code></p>
@@ -1274,6 +1341,8 @@
     ['Como faço o plano da semana?', 'No Início, toque em "Planear". Escolha os dias e quem come em cada refeição. Diga se há alguma coisa a aproveitar (por exemplo, uma abóbora que vos deram). A app sugere os pratos. Depois escolha o supermercado e a lista fica pronta.'],
     ['Como troco um prato?', 'Toque em "Trocar" ao lado do prato. Aparecem 3 ideias; toque na que quiser. Também pode escolher qualquer prato da lista em baixo.'],
     ['Como digo quem vem comer?', 'Ao planear, toque na pessoa e depois nas refeições em que ela vem. Num plano já feito, toque na imagem da refeição e escolha quem come.'],
+    ['Onde vejo a receita?', 'No Início, no cartão da refeição de hoje, toque em "Receita". Também está em cada prato, em Pratos. Podem mudar a receita em "Editar prato", um passo por linha.'],
+    ['Como guardo uma cópia dos dados?', 'Em Mais, na parte "Cópia de segurança", toque em "Guardar uma cópia". Fica um ficheiro nas transferências. Para voltar atrás, toque em "Repor uma cópia" e escolha esse ficheiro.'],
     ['Como uso a lista no supermercado?', 'Em Compras, toque em "Estou na loja". A letra fica grande e o ecrã não se apaga. Vá tocando no que põe no carrinho: passa para o fundo da lista.'],
     ['Enganei-me. Como desfaço?', 'Depois de cada mudança aparece em baixo o botão "Desfazer". Toque nele e fica como estava. O botão "Voltar" do telemóvel também volta ao ecrã anterior.'],
     ['Já cozinhei. Onde marco?', 'No Início, em baixo do prato, toque em "Já está feito". A app aprende os pratos de que gostam.'],
@@ -1354,6 +1423,9 @@
       <h2 class="sub t" id="avisos">Avisos no telemóvel</h2>
       <div class="bloco">${htmlAvisos()}</div>
 
+      <h2 class="sub t" id="copia">Cópia de segurança</h2>
+      <div class="bloco copia">${htmlCopia()}</div>
+
       <h2 class="sub t" id="ajuda-sec">Ajuda</h2>
       <div class="bloco">${htmlAjuda()}</div>
 
@@ -1374,7 +1446,7 @@
         </form>
       </div>
       ${opinioes.length ? `<ul class="opinioes">${opinioes.map(o => `<li><span>${esc(o.texto)}</span><small>${esc(o.quem)} · ${new Date(o.quando).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}</small></li>`).join('')}</ul>
-        <div style="margin:0 16px"><a class="btn full" style="background:#1fa855;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Opiniões sobre a app Cá em casa:\n' + opinioes.map(o => `- ${o.texto} (${o.quem})`).join('\n'))}">Enviar ao Pedro por WhatsApp</a></div>` : ''}
+        <div style="margin:0 16px"><a class="btn full" style="background:#15803d;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Opiniões sobre a app Cá em casa:\n' + opinioes.map(o => `- ${o.texto} (${o.quem})`).join('\n'))}">Enviar ao Pedro por WhatsApp</a></div>` : ''}
     </div>`;
     $('#f-pessoa').onsubmit = e => { e.preventDefault(); const n = $('#nova-pessoa').value.trim(); if (n) { Store.guardarPessoa({ nome: n }); toast(`${n} juntou-se`); } };
     const fc = $('#f-fam-codigo');
@@ -1383,6 +1455,7 @@
       const c = $('#fam-codigo').value.trim().replace(/.*casa=/, '');
       if (c) abrirConvite(c);
     };
+    $('#copia-ficheiro').onchange = e => { reporCopia(e.target.files[0]); e.target.value = ''; };
     $('#f-opiniao').onsubmit = e => { e.preventDefault(); const t = $('#op-texto').value.trim(); if (t) { Store.darOpiniao(t, $('#op-quem').value); toast('Obrigado! Opinião guardada'); } };
   }
 
@@ -1391,6 +1464,10 @@
     const t = e.target.closest('button,[data-ver]');
     if (!t) return;
     if (t.dataset.ver) verPrato(t.dataset.ver);
+    else if (t.dataset.receita) verPrato(t.dataset.receita, true);
+    else if (t.id === 'copia-guardar') guardarCopia(false);
+    else if (t.id === 'copia-enviar') guardarCopia(true);
+    else if (t.id === 'copia-depois') { Store.definir('lembrarCopia', Date.now() + 7 * DIA_MS); }
     else if (t.dataset.vista) { filtro = t.dataset.vista; renderPratos(); }
     else if (t.dataset.tipoC) { tipoComida = t.dataset.tipoC; renderPratos(); }
     else if (t.dataset.so) { soFiltros.has(t.dataset.so) ? soFiltros.delete(t.dataset.so) : soFiltros.add(t.dataset.so); renderPratos(); }

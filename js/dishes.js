@@ -204,3 +204,36 @@ window.custoIngrediente = function (ing, mult = 1) {
   return ['un', 'dente', 'molho'].includes(ing.unidade) ? q * preco : 0;
 };
 window.custoPorPessoa = p => p.ingredientes.reduce((s, i) => s + window.custoIngrediente(i), 0);
+
+// ---- Calorias aproximadas: [kcal, base] em que base '100' = por 100 g ou 100 ml, 'un' = por unidade (parte comestível). ----
+// Valores médios de tabelas de composição de alimentos (cru, salvo indicação). Servem para ter uma ideia, não são exatos.
+window.KCAL = {
+  'Bacalhau desfiado': [80, '100'], 'Lombo de bacalhau': [80, '100'], 'Batata palha': [540, '100'], 'Ovos': [75, 'un'],
+  'Cebola': [40, 'un'], 'Cebola roxa': [40, 'un'], 'Azeitonas pretas': [150, '100'], 'Salsa': [10, 'un'], 'Coentros': [8, 'un'],
+  'Batata': [80, '100'], 'Batata pequena': [80, '100'], 'Batata doce': [86, '100'], 'Natas': [300, '100'], 'Queijo ralado': [400, '100'],
+  'Azeite': [880, '100'], 'Carne de vaca para cozer': [200, '100'], 'Entrecosto de porco': [280, '100'], 'Chouriço': [350, 'un'],
+  'Farinheira': [400, 'un'], 'Couve lombarda': [200, 'un'], 'Couve': [150, 'un'], 'Cenoura': [25, 'un'], 'Arroz': [355, '100'],
+  'Arroz basmati': [355, '100'], 'Arroz carolino': [355, '100'], 'Pato': [2400, 'un'], 'Bacon': [450, '100'],
+  'Feijão encarnado cozido': [100, '100'], 'Feijão-frade cozido': [110, '100'], 'Grão-de-bico cozido': [130, '100'],
+  'Entremeada': [380, '100'], 'Orelheira': [250, '100'], 'Carne de porco em cubos': [170, '100'], 'Carne de porco (rojões)': [220, '100'],
+  'Bifanas de porco': [150, '100'], 'Amêijoa': [30, '100'], 'Vinho branco': [20, '100'], 'Alho': [4, 'un'], 'Polvo': [80, '100'],
+  'Grelos': [30, '100'], 'Peixe variado': [100, '100'], 'Tomate': [20, 'un'], 'Pimento': [25, 'un'], 'Sardinhas': [100, 'un'],
+  'Broa': [1800, 'un'], 'Dourada': [250, 'un'], 'Robalo': [250, 'un'], 'Brócolos': [34, '100'], 'Limão': [15, 'un'],
+  'Pescada em postas': [75, '100'], 'Feijão verde': [30, '100'], 'Mistura de marisco': [80, '100'], 'Tamboril': [75, '100'],
+  'Camarão': [85, '100'], 'Frango': [1700, 'un'], 'Frango em pedaços': [180, '100'], 'Peito de frango': [110, '100'],
+  'Coxas de frango': [190, '100'], 'Bifes de peru': [105, '100'], 'Perna de peru': [150, '100'], 'Papo-secos': [150, 'un'],
+  'Castanhas': [190, '100'], 'Bife de vaca': [150, '100'], 'Carne de vaca para estufar': [170, '100'], 'Vitela para assar': [130, '100'],
+  'Carne picada': [230, '100'], 'Alface': [60, 'un'], 'Ervilhas': [80, '100'], 'Leite': [47, '100'], 'Couve galega cortada': [35, '100'],
+  'Courgette': [35, 'un'], 'Abóbora': [26, '100'], 'Esparguete': [355, '100'], 'Massa para sopa': [355, '100'], 'Placas de lasanha': [355, '100'],
+  'Polpa de tomate': [30, '100'], 'Molho bechamel': [130, '100'], 'Queijo mozzarella': [280, '100'], 'Queijo': [350, '100'],
+  'Queijo parmesão': [400, '100'], 'Salmão em postas': [200, '100'], 'Leite de coco': [200, '100'], 'Caril em pó': [320, '100'],
+  'Hambúrguer de vaca': [250, 'un'], 'Cogumelos': [22, '100'], 'Espinafres': [23, '100'], 'Pota': [80, '100'], 'Atum em lata': [150, 'un'],
+};
+// Calorias de um ingrediente para uma dada quantidade. Desconhecido = 0.
+window.kcalIngrediente = function (ing, mult = 1) {
+  const k = window.KCAL[ing.nome];
+  if (!k) return 0;
+  const q = (+ing.qtd || 0) * mult;
+  if (k[1] === '100') return ['g', 'ml'].includes(ing.unidade) ? q / 100 * k[0] : ['kg', 'l'].includes(ing.unidade) ? q * 10 * k[0] : 0;
+  return ['un', 'dente', 'molho'].includes(ing.unidade) ? q * k[0] : 0;
+};

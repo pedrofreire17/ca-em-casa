@@ -276,6 +276,20 @@
     if (+p.custoManual > 0) return +p.custoManual;
     return p.ingredientes.reduce((s, i) => s + ((semItens || []).includes(i.nome) ? 0 : window.custoIngrediente(i)), 0);
   }
+  // Calorias por porção: escritas por vocês, ou somadas pelos ingredientes + o azeite de cozinhar (estimativa).
+  function kcalPrato(p) {
+    if (!p) return 0;
+    if (+p.kcalManual > 0) return Math.round(+p.kcalManual);
+    const ing = p.ingredientes.reduce((s, i) => s + (window.kcalIngrediente ? window.kcalIngrediente(i) : 0), 0);
+    if (!ing) return 0;
+    const gordura = p.ingredientes.some(i => i.nome === 'Azeite') ? 0 : eSopa(p) ? 25 : 60;
+    return Math.round((ing + gordura) / 10) * 10;
+  }
+  // Calorias de uma refeição para uma pessoa (prato + sopa). 0 = não se sabe (take away, fora).
+  function kcalRef(r, porId) {
+    if (!['cozinhar', 'restos'].includes(r.estado)) return 0;
+    return kcalPrato(porId[r.pratoId]) + kcalPrato(porId[r.sopaId]);
+  }
   // Escala de € a €€€ (as sopas são mais baratas, por isso têm a sua própria escala).
   const LIMITES = { prato: [2.2, 3.5], sopa: [0.6, 1] };
   function escalao(p) {
@@ -322,5 +336,5 @@
   // Rotinas que se aplicam a uma refeição (dia da semana 0-6 ou 'todos'; refeição almoco/jantar/ambas).
   const rotinasDe = (rotinas, data, tipo) => (rotinas || []).filter(r => (r.dia === 'todos' || (r.dia === 'fds' && fimDeSemana(data)) || (r.dia === 'uteis' && !fimDeSemana(data)) || (!['todos', 'fds', 'uteis'].includes(r.dia) && +r.dia === deIso(data).getDay())) && (r.refeicao === 'ambas' || r.refeicao === tipo));
 
-  window.Plano = { sugerir, planearSobras, custoPrato, escalao, NOMES_ESCALAO, custos, repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
+  window.Plano = { kcalPrato, kcalRef, sugerir, planearSobras, custoPrato, escalao, NOMES_ESCALAO, custos, repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
 })();

@@ -303,3 +303,31 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 .fam-estado.aviso .ponto { background: #e69500; }
 .codigo { font-family: ui-monospace, monospace; word-break: break-all; background: var(--surf2); padding: 2px 6px; border-radius: 6px; }
 .quem-sou { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+
+/* Custos: escala €/€€/€€€, custo por refeição, por dia e do plano */
+.eur { font-weight: 800; color: #1a7f45; white-space: nowrap; letter-spacing: 0.5px; }
+.eur .eur-x { opacity: 0.25; }
+.eur .eur-t { font-weight: 700; color: var(--mute); letter-spacing: 0; font-size: 0.9em; }
+.eur-tag { position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,0.92); color: #1a7f45; font-weight: 800; font-size: 13px; padding: 2px 8px; border-radius: 999px; }
+.prato { position: relative; }
+.custo-l { font-weight: 700; font-size: calc(14px * var(--esc)); }
+.dia h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dia-custo { font-size: calc(15px * var(--esc)); font-weight: 700; color: var(--mute); }
+.et-eur { background: #e6f5ec !important; }
+.custos-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.custo-total { font-size: calc(30px * var(--esc)); line-height: 1.1; }
+.orc { display: grid; text-align: right; color: #1a7f45; }
+.orc.passa { color: #b3261e; }
+.barra-orc { height: 10px; border-radius: 99px; background: var(--surf2); overflow: hidden; }
+.barra-orc span { display: block; height: 100%; background: #1fa855; border-radius: 99px; }
+.barra-orc.passa span { background: #d93025; }
+.custos-num { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.custos-num div { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.custos-num dt { font-size: calc(13px * var(--esc)); color: var(--mute); font-weight: 700; }
+.custos-num dd { margin: 0; font-weight: 800; font-size: calc(19px * var(--esc)); }
+.orc-f { display: flex; gap: 8px; align-items: end; }
+.orc-f .campo { flex: 1; }
+[data-escuro] .eur, [data-escuro] .orc { color: #5fd38d; }
+[data-escuro] .et-eur { background: rgba(95,211,141,0.15) !important; }
+.alts .eur { display: grid; gap: 2px; white-space: normal; }
+.alts .eur-t { font-size: calc(13px * var(--esc)); }

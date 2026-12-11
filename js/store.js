@@ -139,6 +139,9 @@
     // Opiniões para o Pedro
     darOpiniao(texto, quem) { state.opinioes.unshift({ id: uid(), texto, quem, quando: new Date().toISOString(), estado: 'nova' }); save(); },
 
+    // Orçamento da família por semana (€), partilhado; 0 = sem orçamento.
+    definirOrcamento(v) { state.orcamento = v > 0 ? Math.round(v * 100) / 100 : 0; save(); },
+
     // Definições
     definir(chave, valor) { state.definicoes[chave] = valor; save(); },
 

@@ -63,8 +63,14 @@
       <ellipse cx="100" cy="76" rx="52" ry="25" fill="#e6dfcf"/>${comida}
       <path d="M152 30c8 10 8 22 0 32M164 34c6 8 6 16 0 24" stroke="rgba(255,255,255,0.35)" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
   }
+  // Escala de preço de um prato: €, €€ ou €€€ (as que faltam ficam esbatidas).
+  const notaEur = (p, comTexto) => {
+    const e = Plano.escalao(p); if (!e) return '';
+    return `<span class="eur" title="${Plano.NOMES_ESCALAO[e]}: cerca de ${eur(Plano.custoPrato(p))} por pessoa" aria-label="${Plano.NOMES_ESCALAO[e]}, cerca de ${eur(Plano.custoPrato(p))} por pessoa"><span aria-hidden="true">${'€'.repeat(e)}<span class="eur-x">${'€'.repeat(3 - e)}</span></span>${comTexto ? ` <span class="eur-t">${Plano.NOMES_ESCALAO[e]} · ${eur(Plano.custoPrato(p))}/pessoa</span>` : ''}</span>`;
+  };
+  const custosDoPlano = () => { const { pratos, pessoas, plano, restaurantes } = Store.get(); return Plano.custos(pratos, pessoas, plano, restaurantes); };
   const cartao = (p, sub) => `<button class="prato" data-ver="${esc(p.id)}" aria-label="${esc(p.nome)}">${arte(p)}
-      ${p.favorito ? '<span class="fav" aria-hidden="true">♥</span>' : ''}
+      ${p.favorito ? '<span class="fav" aria-hidden="true">♥</span>' : ''}${Plano.escalao(p) ? `<span class="eur-tag" aria-hidden="true">${'€'.repeat(Plano.escalao(p))}</span>` : ''}
       <span class="rot">${sub ? `<small>${esc(sub)}</small>` : ''}<b>${esc(p.nome)}</b></span></button>`;
   const fila = (titulo, lista, subFn) => lista.length ? `<section class="fila"><div class="fila-cab"><h2 class="t">${titulo}</h2><span>${lista.length} ${lista.length === 1 ? 'prato' : 'pratos'}</span></div>
       <div class="rolo">${lista.map(p => cartao(p, subFn ? subFn(p) : '')).join('')}</div></section>` : '';
@@ -330,8 +336,10 @@
   }
 
   // Cartão de uma refeição na lista do plano
-  function linhaRefeicao(r, compacta) {
+  function linhaRefeicao(r, compacta, C) {
     const p = pratoPorId(r.pratoId), plano = Store.get().plano;
+    const c = (C || custosDoPlano()).porRef[r.id];
+    const custoTxt = !c ? '' : c.tipo === 'fora' ? '' : c.valor ? `<span class="custo-l">${r.estado === 'cozinhar' && p ? notaEur(p) + ' ' : ''}≈ ${eur(c.valor)}${c.tipo === 'casa' && c.porPessoa && r.pessoas.length > 1 ? ` <span class="mute">(${eur(c.porPessoa)}/pessoa)</span>` : ''}</span>` : c.tipo === 'takeaway' ? '<span class="custo-l mute">Custo do take away por definir</span>' : '';
     const u = p ? Plano.usa(p, plano.itens || []) : [];
     const mae = r.estado === 'restos' && r.deId && plano.refeicoes.find(x => x.id === r.deId);
     const rest = r.estado === 'takeaway' && restPorId(r.restauranteId);
@@ -343,22 +351,46 @@
         <b>${esc(estado || p?.nome || '—')}</b>
         ${!estado && r.sopaId ? `<span class="sopa-l">🥣 ${esc(pratoPorId(r.sopaId)?.nome || 'Sopa')}${(() => { const a = plano.refeicoes.find(y => y.sopaId === r.sopaId); return a && a !== r ? ` <span class="mute">(feita ${a.data === r.data ? 'ao almoço' : esc(Plano.nomeDia(a.data).toLowerCase())})</span>` : ''; })()}${compacta ? '' : ` <button class="lnk" data-trocar-sopa="${r.id}">trocar sopa</button>`}</span>` : ''}
         <span class="mute">${esc(nomesPessoas(r.pessoas))}${u.length ? ` · <span class="usa">Usa ${esc(u[0].toLowerCase())}</span>` : ''}</span>
+        ${custoTxt}
         ${mae ? `<span class="mute">Feito ${esc(Plano.nomeDia(mae.data).toLowerCase())} ao ${NOME_REF[mae.tipo].toLowerCase()}</span>` : ''}
         ${filhas.length || +r.marmitas ? `<span class="extra-l">${filhas.length ? `Fazer a dobrar: dá também para ${filhas.map(x => `${esc(Plano.nomeDia(x.data).split(' ')[0])} ${NOME_REF[x.tipo].toLowerCase()}`).join(', ')}` : ''}${filhas.length && +r.marmitas ? ' · ' : ''}${+r.marmitas ? `+${r.marmitas} ${+r.marmitas === 1 ? 'marmita' : 'marmitas'}` : ''}</span>` : ''}</div>
       ${compacta ? '' : `<button class="btn troca" data-trocar="${r.id}" aria-label="Trocar ${esc(p?.nome || '')}">Trocar</button>`}
     </li>`;
   }
   function listaPlano(compacta) {
-    const plano = Store.get().plano;
+    const plano = Store.get().plano, C = custosDoPlano();
     const dias = [...new Set(plano.refeicoes.map(r => r.data))];
-    return dias.map(d => `<section class="dia"><h3 class="t">${esc(Plano.nomeDia(d, true))}${d === Plano.iso(new Date()) ? ' · hoje' : ''}</h3>
-      <ul class="refs">${plano.refeicoes.filter(r => r.data === d).map(r => linhaRefeicao(r, compacta)).join('')}</ul></section>`).join('');
+    return dias.map(d => `<section class="dia"><h3 class="t">${esc(Plano.nomeDia(d, true))}${d === Plano.iso(new Date()) ? ' · hoje' : ''}${C.porDia[d] ? `<span class="dia-custo">≈ ${eur(C.porDia[d])}</span>` : ''}</h3>
+      <ul class="refs">${plano.refeicoes.filter(r => r.data === d).map(r => linhaRefeicao(r, compacta, C)).join('')}</ul></section>`).join('');
+  }
+  // Quanto vai custar: total, compras, take away, por dia, por pessoa e o orçamento.
+  function htmlCustos() {
+    const C = custosDoPlano(), orc = +Store.get().orcamento || 0;
+    const orcPlano = orc ? orc * C.dias / 7 : 0, pct = orcPlano ? Math.min(100, Math.round(C.total / orcPlano * 100)) : 0;
+    const passa = orcPlano && C.total > orcPlano;
+    const plano = Store.get().plano, porId = Object.fromEntries(Store.get().pratos.map(p => [p.id, p]));
+    const caros = plano.refeicoes.filter(r => r.estado === 'cozinhar' && Plano.escalao(porId[r.pratoId]) === 3).length;
+    return `<section class="bloco custos" id="custos">
+      <div class="custos-top"><div><span class="over">Quanto vai custar</span><div class="t custo-total">≈ ${eur(C.total)}</div>
+        <span class="mute">${C.dias === 1 ? '1 dia' : `${C.dias} dias`} · preços médios aproximados</span></div>
+        ${orcPlano ? `<div class="orc ${passa ? 'passa' : ''}"><b>${passa ? `Passa ${eur(C.total - orcPlano)}` : `Sobram ${eur(orcPlano - C.total)}`}</b><span class="mute">do orçamento (${eur(orcPlano)})</span></div>` : ''}</div>
+      ${orcPlano ? `<div class="barra-orc ${passa ? 'passa' : ''}" role="img" aria-label="${pct}% do orçamento"><span style="width:${pct}%"></span></div>` : ''}
+      <dl class="custos-num">
+        <div><dt>Supermercado</dt><dd>${eur(C.compras)}</dd></div>
+        ${C.takeaway ? `<div><dt>Take away</dt><dd>${eur(C.takeaway)}</dd></div>` : ''}
+        <div><dt>Por dia</dt><dd>${eur(C.porDiaMedio)}</dd></div>
+        <div><dt>Por pessoa e refeição</dt><dd>${eur(C.porDose)}</dd></div>
+      </dl>
+      ${passa && caros ? `<p class="mute" style="margin:0">Para baixar: ${caros === 1 ? 'há 1 prato' : `há ${caros} pratos`} €€€. Em "Trocar" aparece uma ideia mais em conta.</p>` : ''}
+      <form class="orc-f" id="f-orc"><label class="campo">Orçamento por semana (€)<input id="orc" type="number" min="0" step="5" inputmode="decimal" value="${orc || ''}" placeholder="Ex.: 80"></label><button class="btn">${orc ? 'Mudar' : 'Guardar'}</button></form>
+    </section>`;
   }
   // Passo 3: o plano, com trocas fáceis
   function passo3() {
     const plano = Store.get().plano;
     ecra.innerHTML = `<div class="pag" style="gap:16px">${cabPassos(3)}
       <div class="bloco"><h2 class="t">O vosso plano</h2><p class="mute">Toque em "Trocar" para ver 3 alternativas, ou na imagem para mudar quem come, marcar take away ou restos.${plano.itens?.length ? ` Dei prioridade a: ${esc(plano.itens.join(', ').toLowerCase())}.` : ''}</p></div>
+      ${htmlCustos()}
       <div class="plano">${listaPlano(false)}</div>
       <div class="acoes" style="margin:0 16px"><button class="btn" id="p3-voltar">← Voltar</button><button class="btn" id="p3-refazer">Fazer outro plano</button><button class="btn pri" id="p3-seguir">Está bom, continuar</button></div>
     </div>`;
@@ -435,6 +467,7 @@
       <section class="bloco compra-prog"><div><span class="over">Compras${loja ? ` · ${esc(loja.nome)}` : ''}</span><div class="t" style="font-size:calc(22px * var(--esc))">${feitos} de ${itens.length} no carrinho</div>
         <div class="barra"><span style="width:${itens.length ? feitos / itens.length * 100 : 0}%"></span></div></div>
         <button class="btn" data-tab-ir="compras">Abrir lista</button></section>
+      ${htmlCustos()}
       <section class="fila"><div class="fila-cab"><h2 class="t">Esta semana</h2><span>${plano.refeicoes.filter(r => r.feito).length} de ${plano.refeicoes.length} feitas</span></div>
         <div class="plano">${listaPlano(true)}</div></section>
       <div class="acoes" style="margin:0 16px"><button class="btn" data-ir="3">Mudar o plano</button><button class="btn pri" id="nova-semana">Planear de novo</button></div>
@@ -688,8 +721,9 @@
     folha.innerHTML = `<div class="folha" style="padding-top:18px"><div class="corpo">
       <span class="over">${esc(Plano.nomeDia(r.data, true))} · ${NOME_REF[r.tipo]}</span>
       <h2 class="t">Trocar ${esc(atual?.nome || '')}</h2>
-      <div class="alts">${alts.map(a => `<button class="prato" data-escolher="${esc(a.p.id)}" aria-label="Escolher ${esc(a.p.nome)}">${arte(a.p)}<span class="rot"><small>${esc(a.porque)}</small><b>${esc(a.p.nome)}</b></span></button>`).join('')}</div>
-      <label class="campo">Ou escolher ${curso === 'sopa' ? 'outra sopa' : 'outro prato'}<select id="t-outro"><option value="">Escolher…</option>${[...pratos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select></label>
+      <div class="alts">${alts.map(a => `<button class="prato" data-escolher="${esc(a.p.id)}" aria-label="Escolher ${esc(a.p.nome)}">${arte(a.p)}<span class="rot"><small>${esc(a.porque)}</small><b>${esc(a.p.nome)}</b>${notaEur(a.p, true)}</span></button>`).join('')}</div>
+      ${atual && Plano.escalao(atual) ? `<p class="mute" style="margin:0">Agora: ${esc(atual.nome)} ${notaEur(atual, true)}</p>` : ''}
+      <label class="campo">Ou escolher ${curso === 'sopa' ? 'outra sopa' : 'outro prato'}<select id="t-outro"><option value="">Escolher…</option>${[...pratos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}${Plano.escalao(p) ? ` · ${'€'.repeat(Plano.escalao(p))}` : ''}</option>`).join('')}</select></label>
       <div class="acoes"><button class="btn" data-acao="mais3">Outras 3 ideias</button><button class="btn" data-acao="fechar">Cancelar</button></div>
     </div></div>`;
     const escolher = novo => {
@@ -792,6 +826,7 @@
     if (k != null) { Store.mudarPlano(pl => { pl.marcados[k] = e.target.checked; }); toast(e.target.checked ? 'No carrinho ✓' : 'Tirado do carrinho'); }
   });
   ecra.addEventListener('submit', e => {
+    if (e.target.id === 'f-orc') { e.preventDefault(); Store.definirOrcamento(+String($('#orc').value).replace(',', '.') || 0); return; }
     if (e.target.id !== 'f-extra') return;
     e.preventDefault();
     const v = $('#extra').value.trim();
@@ -799,7 +834,7 @@
   });
 
   /* ---------- Pratos ---------- */
-  const FILTROS = [['todos', 'Todos'], ['favoritos', '♥ Favoritos'], ['proprios', 'Os nossos'], ['epoca', 'Da época'], ['marmita', 'Marmitas'], ['peixe', 'Peixe'], ['carne', 'Carne'], ['vegetariano', 'Vegetariano'], ['sopas', '🥣 Sopas'], ['tradicional', 'Tradicionais'], ['outros', 'Outros']];
+  const FILTROS = [['todos', 'Todos'], ['favoritos', '♥ Favoritos'], ['proprios', 'Os nossos'], ['epoca', 'Da época'], ['marmita', 'Marmitas'], ['peixe', 'Peixe'], ['carne', 'Carne'], ['vegetariano', 'Vegetariano'], ['sopas', '🥣 Sopas'], ['barato', '€ Em conta'], ['tradicional', 'Tradicionais'], ['outros', 'Outros']];
   function passaFiltro(p) {
     if (pesquisa && !norm(p.nome).includes(norm(pesquisa))) return false;
     switch (filtro) {
@@ -808,6 +843,7 @@
       case 'epoca': return daEpoca(p);
       case 'marmita': return p.marmita;
       case 'sopas': return Plano.eSopa(p);
+      case 'barato': return Plano.escalao(p) === 1;
       case 'tradicional': case 'outros': return p.origem === filtro;
       case 'carne': case 'peixe': case 'vegetariano': return p.tipo === filtro;
       default: return true;
@@ -843,18 +879,18 @@
         const r = Math.ceil(n * 4 - 1e-9) / 4, int = Math.floor(r), fr = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[r - int] || '';
         return (int ? int + (fr ? ' ' : '') : '') + fr || '0';
       };
-      const total = p.ingredientes.reduce((s, i) => s + custoIngrediente(i, porcoes), 0);
+      const total = Plano.custoPrato(p) * porcoes;
       const tags = [TIPOS[p.tipo], p.proprio ? 'Nosso' : p.origem === 'tradicional' ? 'Tradicional' : 'Outros', p.tempo ? `${p.tempo} min` : '', daEpoca(p) ? 'Da época' : '', p.marmita ? 'Bom para marmitas' : ''].filter(Boolean);
       folha.innerHTML = `<div class="folha">
         <div class="topo-img">${arte(p)}<button class="fechar" data-acao="fechar" aria-label="Fechar">✕</button></div>
         <div class="corpo">
           <h2 class="t">${esc(p.nome)}</h2>
-          <div class="etiquetas">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+          <div class="etiquetas">${tags.map(t => `<span>${esc(t)}</span>`).join('')}${Plano.escalao(p) ? `<span class="et-eur">${notaEur(p, true)}</span>` : ''}</div>
           <div class="passo"><span style="font-weight:800">Porções</span><div>
             <button data-acao="menos" aria-label="Menos uma porção">−</button><output aria-live="polite">${q(porcoes)}</output><button data-acao="mais" aria-label="Mais uma porção">+</button></div></div>
           <h3 class="t">Ingredientes</h3>
           <ul class="ings">${p.ingredientes.map(i => `<li><span>${esc(i.nome)}</span><b>${qu(i.qtd * porcoes, i.unidade)} ${esc(i.unidade)}</b></li>`).join('')}</ul>
-          <p class="mute" style="margin:0;font-weight:700">Custo estimado: <b style="color:var(--ink)">${eur(total)}</b> (${eur(total / porcoes)} por porção). Preços médios aproximados.</p>
+          <p class="mute" style="margin:0;font-weight:700">Custo estimado: <b style="color:var(--ink)">${eur(total)}</b> (${eur(total / porcoes)} por porção). ${+p.custoManual > 0 ? 'Valor escrito por vocês.' : 'Preços médios aproximados.'}</p>
           <div class="acoes"><button class="btn ${p.favorito ? 'pri' : ''}" data-acao="fav">${p.favorito ? '♥ Favorito' : '♡ Favorito'}</button><button class="btn" data-acao="editar">Editar prato</button></div>
         </div></div>`;
     };
@@ -891,6 +927,7 @@
             <label class="campo">Tempo (minutos)<input id="p-tempo" inputmode="numeric" value="${esc(p.tempo || '')}"></label>
             <label class="check" style="align-self:end"><input type="checkbox" id="p-marmita" ${p.marmita ? 'checked' : ''}> Bom para marmitas</label>
           </div>
+          <label class="campo">Custo por pessoa (€) <span class="mute" style="font-weight:700">Deixe vazio para a app calcular pelos ingredientes${(() => { const v = Plano.custoPrato({ ...p, custoManual: 0 }); return v ? ` (≈ ${eur(v)})` : ''; })()}</span><input id="p-custo" type="number" min="0" step="0.1" inputmode="decimal" value="${+p.custoManual > 0 ? esc(p.custoManual) : ''}"></label>
           <div class="campo" style="font-weight:800">Meses da época <span class="mute" style="font-weight:700">(nenhum = todo o ano)</span></div>
           <div class="meses">${MESES.map((m, n) => `<label><input type="checkbox" data-mes="${n + 1}" ${(p.epoca || []).includes(n + 1) ? 'checked' : ''}>${m}</label>`).join('')}</div>
           <h3 class="t">Ingredientes</h3>
@@ -914,6 +951,7 @@
       p.origem = $('#p-origem').value;
       p.tempo = parseInt($('#p-tempo').value, 10) || 0;
       p.marmita = $('#p-marmita').checked;
+      p.custoManual = +String($('#p-custo').value).replace(',', '.') || 0;
       p.epoca = [...folha.querySelectorAll('[data-mes]:checked')].map(el => +el.dataset.mes);
       folha.querySelectorAll('[data-i]').forEach(el => { p.ingredientes[+el.dataset.i][el.dataset.k] = el.dataset.k === 'qtd' ? el.value.replace(',', '.') : el.value; });
     };

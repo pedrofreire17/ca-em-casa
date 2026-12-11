@@ -156,6 +156,16 @@
       const u = usa(p, ctx.itens);
       out.push({ p, porque: u.length ? `Usa ${u[0].toLowerCase()}` : (p.pontos || 0) < 0 ? 'Para variar' : (p.epoca || []).includes(new Date().getMonth() + 1) ? 'Da época' : 'Sugestão' });
     }
+    // Se nenhuma das ideias for mais barata do que o prato atual, troca a última por uma mais em conta.
+    const atual = ctx.porId[refeicao[campo]], ca = custoPrato(atual);
+    if (atual && ca && !out.some(a => custoPrato(a.p) && custoPrato(a.p) < ca * 0.85)) {
+      const baratos = pratos.filter(p => !excl.has(p.id) && custoPrato(p) && custoPrato(p) < ca * 0.85 && !ctx.usados.has(p.id));
+      if (baratos.length) {
+        const b = baratos[Math.floor(rnd() * baratos.length)];
+        if (out.length >= 3) out.pop();
+        out.push({ p: b, porque: 'Mais em conta' });
+      }
+    }
     return out;
   }
 
@@ -224,6 +234,46 @@
     return out;
   }
 
+  // ---- Custos ----
+  // Custo por pessoa de um prato: o valor que a família escreveu, senão a soma dos ingredientes.
+  function custoPrato(p, semItens) {
+    if (!p) return 0;
+    if (+p.custoManual > 0) return +p.custoManual;
+    return p.ingredientes.reduce((s, i) => s + ((semItens || []).includes(i.nome) ? 0 : window.custoIngrediente(i)), 0);
+  }
+  // Escala de € a €€€ (as sopas são mais baratas, por isso têm a sua própria escala).
+  const LIMITES = { prato: [2.2, 3.5], sopa: [0.6, 1] };
+  function escalao(p) {
+    const v = custoPrato(p);
+    if (!v) return 0;
+    const [a, b] = LIMITES[eSopa(p) ? 'sopa' : 'prato'];
+    return v < a ? 1 : v <= b ? 2 : 3;
+  }
+  const NOMES_ESCALAO = ['', 'Em conta', 'Médio', 'Mais caro'];
+  // Custo de cada refeição, de cada dia e do plano. Restos contam na refeição em que se comem;
+  // marmitas na refeição em que se fazem. O que já há em casa não conta (como na lista).
+  function custos(pratos, pessoasTodas, plano, restaurantes) {
+    const porId = Object.fromEntries(pratos.map(p => [p.id, p]));
+    const porcao = Object.fromEntries(pessoasTodas.map(p => [p.id, +p.porcao || 1]));
+    const itens = plano.itens || [];
+    const rest = Object.fromEntries((restaurantes || []).map(r => [r.id, r]));
+    const porRef = {}, porDia = {};
+    let compras = 0, takeaway = 0, doses = 0;
+    for (const r of plano.refeicoes) {
+      const n = r.pessoas.reduce((s, id) => s + (porcao[id] || 1), 0);
+      let v = 0, tipo = 'casa';
+      if (r.estado === 'cozinhar' || r.estado === 'restos') {
+        v = custoPrato(porId[r.pratoId], itens) * (n + (r.estado === 'cozinhar' ? +r.marmitas || 0 : 0)) + custoPrato(porId[r.sopaId], itens) * (n + (+r.marmitas || 0));
+        compras += v; doses += n;
+      } else if (r.estado === 'takeaway') { v = +rest[r.restauranteId]?.custo || 0; takeaway += v; tipo = 'takeaway'; }
+      else tipo = 'fora';
+      porRef[r.id] = { valor: v, tipo, porPessoa: n ? v / n : 0 };
+      porDia[r.data] = (porDia[r.data] || 0) + v;
+    }
+    const dias = Object.keys(porDia).length || 1;
+    return { porRef, porDia, compras, takeaway, total: compras + takeaway, porDiaMedio: (compras + takeaway) / dias, porDose: doses ? compras / doses : 0, dias };
+  }
+
   // Repetir um plano anterior: o mesmo prato no mesmo dia da semana e refeição.
   function repetirDe(antigo, slots) {
     const porDia = {};
@@ -237,5 +287,5 @@
   // Rotinas que se aplicam a uma refeição (dia da semana 0-6 ou 'todos'; refeição almoco/jantar/ambas).
   const rotinasDe = (rotinas, data, tipo) => (rotinas || []).filter(r => (r.dia === 'todos' || (r.dia === 'fds' && fimDeSemana(data)) || (r.dia === 'uteis' && !fimDeSemana(data)) || (!['todos', 'fds', 'uteis'].includes(r.dia) && +r.dia === deIso(data).getDay())) && (r.refeicao === 'ambas' || r.refeicao === tipo));
 
-  window.Plano = { repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
+  window.Plano = { custoPrato, escalao, NOMES_ESCALAO, custos, repetirDe, rotinasDe, iso, eSopa, porSopa, escolherSopas, lembretes, DIAS, LOJAS, ORDEM, proximosDias, nomeDia, interpretarTerEmConta, gerarPlano, alternativas, lista, textoWhatsApp, usa };
 })();

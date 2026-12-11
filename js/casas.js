@@ -76,7 +76,7 @@
       const mudou = !!casaId && casaId !== reg.atual && casaExiste(casaId);
       if (mudou) reg.atual = casaId;
       guardar(); this.escolhida();
-      if (mudou || hash) { location.replace(location.pathname + location.search + (hash || '')); return true; }
+      if (mudou || hash) { history.replaceState(null, '', location.pathname + location.search + (hash || '')); location.reload(); return true; }
       return false;
     },
     mudar(id, hash) { return this.entrar(undefined, id, hash); },

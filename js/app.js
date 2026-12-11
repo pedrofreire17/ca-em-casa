@@ -1455,12 +1455,17 @@
     if (outra) { Casas.mudar(outra); Casas.remover(vazia); }
   }
   // Convite para uma casa: se este telemóvel já tem outra casa com dados, o convite abre como casa nova.
-  function tratarConvite(convite) {
+  async function tratarConvite(convite) {
     const st = Store.get(), temDados = !!(st.plano || st.historico.length || st.pratos.some(p => p.proprio));
     const jaCa = Casas.lista().find(c => Sync.codigoDe(c.id) === convite);
     if (Sync.codigo() === convite) { Sync.limparLink(); toast('Já estão nesta casa', false); }
     else if (jaCa) Casas.mudar(jaCa.id);
     else if (Sync.ligado() || temDados) {
+      // Se já há neste telemóvel uma casa com o mesmo nome, ainda por partilhar e sem plano, usa essa.
+      let nomeRemoto = null;
+      try { nomeRemoto = (await Sync.espreitar(convite))?.nomeCasa; } catch (e) { /* sem rede: segue */ }
+      const igual = nomeRemoto && Casas.lista().find(c => c.id !== Casas.atual() && !c.partilhada && c.nome.toLowerCase() === nomeRemoto.toLowerCase());
+      if (igual) { Casas.mudar(igual.id, '#casa=' + convite); return; }
       const id = Casas.criar({ nome: '', pessoas: [], definicoes: { ...st.definicoes, avisos: false } });
       if (id) Casas.mudar(id, '#casa=' + convite); else abrirConvite(convite);
     } else abrirConvite(convite);
@@ -1687,6 +1692,9 @@
   mudarTab('inicio', true);
   const convite = Sync.codigoDoLink();
   if (new URLSearchParams(location.search).get('guia') === '0' && !Store.get().definicoes.vistoGuia) Store.get().definicoes.vistoGuia = true;
+  // A primeira casa (dos pais) não tinha nome guardado nos dados: passa a ter, para ir na partilha.
+  if (Casas.atual() === 'principal' && !Store.get().nomeCasa) Store.get().nomeCasa = Casas.casa().nome;
+  addEventListener('hashchange', () => { const c = Sync.codigoDoLink(); if (c) { escolherCasa = false; tratarConvite(c); } });
   if (convite) tratarConvite(convite);
   else if (Casas.precisaEscolher() && new URLSearchParams(location.search).get('perfil') !== '0') { escolherCasa = 'perfis'; render(); }
   else if (!Store.get().definicoes.vistoGuia) abrirGuia(0);

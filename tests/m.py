@@ -19,7 +19,11 @@ with sync_playwright() as p:
         pg.click('#p1-seguir'); pg.wait_for_timeout(200); pg.click('#p2-seguir'); pg.wait_for_timeout(300)
         n_casal=pg.locator('.ref').count()
         # reabrir a app (nova sessão) -> pergunta outra vez
-        pg.evaluate('sessionStorage.clear()'); pg.reload(); pg.wait_for_timeout(500); print('ao reabrir pergunta:', pg.locator('.perfil-b').count()>0)
+        pg.evaluate('sessionStorage.clear()'); pg.reload(); pg.wait_for_timeout(500); print('ao reabrir entra logo como', pg.evaluate("Casas.perfil().nome"), '| pergunta?', pg.locator('.perfil-b').count()>0)
+        assert pg.locator('.perfil-b').count()==0
+        print('barra em Pratos/Compras/Mais:', [ (pg.click(f'.menu [data-tab={t}]'), pg.wait_for_timeout(200), pg.locator('#perfil-barra #mudar-casa').count())[2] for t in ['pratos','compras','mais']])
+        pg.screenshot(path=pre+'1b_barra.png')
+        pg.click('#mudar-casa'); pg.wait_for_timeout(300)
         pg.click('[data-perfil=pedro]'); pg.wait_for_timeout(400)
         print('Pedro escolhe casa:', pg.locator('.escolher-casa h1').inner_text(), pg.locator('[data-casa] b').all_inner_texts())
         pg.screenshot(path=pre+'2_casa.png')

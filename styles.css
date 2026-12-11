@@ -535,3 +535,12 @@ h1.over { margin: 0; }
 .casa-chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a-escolher .app { padding-bottom: 40px; }
 @media (min-width: 900px) { .a-escolher .app { padding-left: 0; } }
+/* Barra do perfil, sempre em cima */
+.perfil-barra { display: flex; justify-content: flex-end; padding: calc(10px + env(safe-area-inset-top)) 16px 0; }
+.perfil-barra:empty { display: none; }
+.perfil-barra .casa-chip { margin: 0; gap: 8px; padding: 4px 6px 4px 4px; min-height: 44px; max-width: 100%; }
+.perfil-barra .casa-chip .av { width: 34px; height: 34px; font-size: 13px; box-shadow: none; }
+.chip-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--mute); font-weight: 500; }
+.chip-txt b { color: var(--ink); font-weight: 700; }
+.chip-mudar { flex: none; padding: 6px 12px; border-radius: 99px; background: var(--acc-bg, var(--acc)); color: #fff; font-weight: 700; font-size: calc(14px * var(--esc)); }
+@media (min-width: 900px) { .perfil-barra { padding: 16px 24px 0; } }

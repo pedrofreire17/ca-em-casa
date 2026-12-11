@@ -67,8 +67,8 @@
       guardar(); return id;
     },
     removerPerfil(id) { reg.perfis = reg.perfis.filter(p => p.id !== id); if (reg.perfil === id) reg.perfil = null; guardar(); },
-    // O ecrã "Quem está a usar?" aparece ao abrir a app, uma vez de cada vez que se abre.
-    precisaEscolher: () => !sessionStorage.getItem(SESSAO),
+    // Só pergunta se este telemóvel ainda não sabe quem o usa; depois entra sempre com esse perfil.
+    precisaEscolher: () => !reg.perfis.some(p => p.id === reg.perfil),
     escolhida() { try { sessionStorage.setItem(SESSAO, '1'); } catch (e) { /* ignorar */ } },
     // Entra com um perfil numa casa: guarda e recarrega a app já com essa casa (se for outra).
     entrar(perfilId, casaId, hash) {

@@ -130,6 +130,8 @@
   function render() {
     aplicarDefinicoes();
     document.documentElement.classList.toggle('a-escolher', escolherCasa);
+    const barra = document.getElementById('perfil-barra');
+    if (barra) barra.innerHTML = escolherCasa || modoLoja ? '' : chipCasa();
     if (escolherCasa) { renderEscolherCasa(); return; }
     ({ inicio: renderInicio, pratos: renderPratos, compras: renderCompras, mais: renderMais })[tab]();
   }
@@ -197,9 +199,9 @@
     r.terEmConta = pl.terEmConta || '';
     return r;
   }
-  const chipCasa = () => `<button class="casa-chip" id="mudar-casa" aria-label="${esc(Casas.perfil() ? Casas.perfil().nome + ', ' : '')}${esc(nomeCasaAtual())}. Mudar de pessoa ou de casa">${ic('casa', '🏠', 'mini')} ${Casas.perfil() ? `${esc(Casas.perfil().nome)} · ` : ''}${esc(nomeCasaAtual())} <span aria-hidden="true">▾</span></button>`;
+  const chipCasa = () => { const p = Casas.perfil(); return `<button class="casa-chip" id="mudar-casa" aria-label="${esc(p ? p.nome + ', ' : '')}${esc(nomeCasaAtual())}. Mudar de perfil">${p ? avatarNome(p.nome, Math.max(0, Casas.perfis().findIndex(x => x.id === p.id))) : ic('casa', '🏠', 'mini')}<span class="chip-txt"><b>${esc(p ? p.nome : 'Escolher perfil')}</b> · ${esc(nomeCasaAtual())}</span><span class="chip-mudar">Mudar</span></button>`; };
   function cabPassos(n) {
-    return `<div class="cab">${n === 1 ? chipCasa() : ''}<h1 class="over">Planear · passo ${n} de 5: ${PASSOS[n - 1]}</h1>
+    return `<div class="cab"><h1 class="over">Planear · passo ${n} de 5: ${PASSOS[n - 1]}</h1>
       <ol class="passos" aria-label="Passos">${PASSOS.map((t, i) => i + 1 < n
         ? `<li class="feito"><button class="passo-b" data-ir-passo="${i + 1}" aria-label="Voltar ao passo ${i + 1}: ${t}"><span>✓</span>${t}</button></li>`
         : `<li ${i + 1 === n ? 'aria-current="step"' : ''}><span>${i + 1}</span>${t}</li>`).join('')}</ol></div>`;
@@ -593,7 +595,7 @@
     const nomeR = r => r.estado === 'cozinhar' || r.estado === 'restos' ? (pratoPorId(r.pratoId)?.nome || '—') : ESTADOS[r.estado];
     const acabou = !plano.refeicoes.some(r => r.data >= hojeIso && !r.feito);
     ecra.innerHTML = `<div class="pag" style="gap:18px">
-      <div class="topo-ini"><div><span class="over">${esc(hoje.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1 class="t hoje-t">Hoje</h1>${chipCasa()}</div><button class="btn ajuda-b" id="ajuda" aria-label="Ajuda">${ic('ajuda', '?')} Ajuda</button></div>
+      <div class="topo-ini"><div><span class="over">${esc(hoje.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1 class="t hoje-t">Hoje</h1></div><button class="btn ajuda-b" id="ajuda" aria-label="Ajuda">${ic('ajuda', '?')} Ajuda</button></div>
       ${deHoje.length ? deHoje.map(r => cartaoHoje(r, NOME_REF[r.tipo])).join('')
         : acabou ? `<div class="bloco"><h2 class="t">O plano acabou</h2><p class="mute">Todas as refeições planeadas já passaram. Façam o plano dos próximos dias.</p><button class="btn pri" id="nova-semana">Planear os próximos dias</button></div>`
         : `<div class="bloco"><h2 class="t">Hoje não há refeições planeadas</h2>${prox ? `<p class="mute">A próxima é ${esc(Plano.nomeDia(prox.data, true).toLowerCase())} ao ${NOME_REF[prox.tipo].toLowerCase()}: <b style="color:var(--ink)">${esc(nomeR(prox))}</b>.</p>` : ''}</div>`}
@@ -1368,7 +1370,7 @@
     const casas = Casas.lista(), atual = Casas.atual(), perfis = Casas.perfis(), nomeDe = id => casas.find(c => c.id === id)?.nome || '';
     return `<h2 class="sub t" id="perfis">Perfis e casas</h2>
       <div class="bloco">
-        <p style="margin:0">Ao abrir a app aparece «Quem está a usar?». Cada perfil abre as suas casas.${Casas.perfil() ? ` Agora: <b>${esc(Casas.perfil().nome)}</b> na <b>${esc(nomeCasaAtual())}</b>.` : ''}</p>
+        <p style="margin:0">Este telemóvel entra sempre com o último perfil escolhido. Para mudar, toquem em «Mudar», em cima. Cada perfil abre as suas casas.${Casas.perfil() ? ` Agora: <b>${esc(Casas.perfil().nome)}</b> na <b>${esc(nomeCasaAtual())}</b>.` : ''}</p>
         <button class="btn pri full" data-mudar-perfil="1">Mudar de pessoa ou de casa</button>
         <div class="linhas" style="margin:0">${perfis.map((p, i) => `<div class="linha"><span style="display:flex;gap:10px;align-items:center">${avatarNome(p.nome, i)}<span><span class="nome">${esc(p.nome)}</span><br><span class="mute">${esc(listaNomes(p.casas.map(nomeDe))) || 'Sem casa'}</span></span></span><button class="btn" style="min-height:44px" data-editar-perfil="${esc(p.id)}">Editar</button></div>`).join('')}</div>
         <button class="btn full" id="perfil-novo">+ Novo perfil</button>
@@ -1486,7 +1488,7 @@
     ['Como faço o plano da semana?', 'No Início, toque em "Planear". Escolha os dias e quem come em cada refeição. Diga se há alguma coisa a aproveitar (por exemplo, uma abóbora que vos deram). A app sugere os pratos. Depois escolha o supermercado e a lista fica pronta.'],
     ['Como troco um prato?', 'Toque em "Trocar" ao lado do prato. Aparecem 3 ideias; toque na que quiser. Também pode escolher qualquer prato da lista em baixo.'],
     ['Como digo quem vem comer?', 'Ao planear, toque na pessoa e depois nas refeições em que ela vem. Num plano já feito, toque na imagem da refeição e escolha quem come.'],
-    ['Como mudo de pessoa ou de casa?', 'No Início, toque no botão com o seu nome e a casa (em cima). Aparece «Quem está a usar?»: toque em quem é. Quem planeia mais de uma casa escolhe a seguir qual. Em Mais, na parte "Perfis e casas", pode criar perfis e casas novas.'],
+    ['Como mudo de pessoa ou de casa?', 'Em cima, em qualquer ecrã, toque em «Mudar», ao lado do seu nome. Aparece «Quem está a usar?»: toque em quem é. A app lembra-se e da próxima vez entra logo com essa pessoa. Quem planeia mais de uma casa escolhe a seguir qual. Em Mais, na parte "Perfis e casas", pode criar perfis e casas novas.'],
     ['Onde vejo a receita?', 'No Início, no cartão da refeição de hoje, toque em "Receita". Também está em cada prato, em Pratos. Podem mudar a receita em "Editar prato", um passo por linha.'],
     ['Como guardo uma cópia dos dados?', 'Em Mais, na parte "Cópia de segurança", toque em "Guardar uma cópia". Fica um ficheiro nas transferências. Para voltar atrás, toque em "Repor uma cópia" e escolha esse ficheiro.'],
     ['Como uso a lista no supermercado?', 'Em Compras, toque em "Estou na loja". A letra fica grande e o ecrã não se apaga. Vá tocando no que põe no carrinho: passa para o fundo da lista.'],
@@ -1608,6 +1610,7 @@
   }
 
   /* ---------- Eventos ---------- */
+  document.getElementById('perfil-barra')?.addEventListener('click', e => { if (e.target.closest('#mudar-casa')) { if (folha.open) folha.close(); escolherCasa = 'perfis'; render(); window.scrollTo(0, 0); } });
   ecra.addEventListener('click', e => {
     const t = e.target.closest('button,[data-ver]');
     if (!t) return;

@@ -124,7 +124,8 @@
       el.innerHTML = `Vou dar prioridade a pratos com: <b>${esc(it.join(', ').toLowerCase())}</b>`;
     });
   }
-  const anteriorParaRepetir = () => { const { plano, historico } = Store.get(); return plano && plano.passo === 'feito' ? plano : historico[0] || null; };
+  let repetirEste = null; // semana antiga escolhida em «Semanas anteriores»
+  const anteriorParaRepetir = () => { const { plano, historico } = Store.get(); return repetirEste || plano && plano.passo === 'feito' ? plano : historico[0] || null; };
   // Pergunta antes de apagar ou substituir alguma coisa. Devolve uma promessa: true = sim.
   function confirmar(titulo, texto, sim = 'Sim, continuar', nao = 'Não, deixar como está') {
     return new Promise(res => {
@@ -165,6 +166,7 @@
       return x;
     }).sort((x, y) => x.data.localeCompare(y.data) || (x.tipo === 'almoco' ? -1 : 1));
     const ant = repetir && anteriorParaRepetir();
+    repetirEste = null;
     if (ant) slots = Plano.repetirDe(ant, slots);
     const plano = Plano.gerarPlano({ pratos, slots, terEmConta: r.terEmConta, habitos: Store.get().habitos });
     plano.passo = 3;
@@ -187,6 +189,8 @@
       <div class="ref-txt"><span class="over">${NOME_REF[r.tipo]}${r.feito ? ' · feito' : ''}</span>
         <b>${esc(estado || p?.nome || '—')}</b>
         ${!estado && r.sopaId ? `<span class="sopa-l">${ic('sopa', '🥣', 'mini')} ${esc(pratoPorId(r.sopaId)?.nome || 'Sopa')}${(() => { const a = plano.refeicoes.find(y => y.sopaId === r.sopaId); return a && a !== r ? ` <span class="mute">(feita ${a.data === r.data ? 'ao almoço' : esc(Plano.nomeDia(a.data).toLowerCase())})</span>` : ''; })()}${compacta ? '' : ` <button class="lnk" data-trocar-sopa="${r.id}">trocar sopa</button>`}</span>` : ''}
+        ${htmlAcomp(r, compacta)}
+        ${r.estado === 'cozinhar' && p && Plano.avisoAlergia(p, r.pessoas) ? `<span class="alerta-al">⚠ ${esc(Plano.avisoAlergia(p, r.pessoas))}</span>` : ''}
         <span class="mute">${esc(nomesPessoas(r.pessoas))}${u.length ? ` · <span class="usa">Usa ${esc(u[0].toLowerCase())}</span>` : ''}</span>
         ${custoTxt}${(() => { const k = Plano.kcalRef(r, porIdPratos()); return k ? `<span class="kcal-l mute">${kcalTxt(k)} por pessoa</span>` : ''; })()}
         ${mae ? `<span class="mute">Feito ${esc(Plano.nomeDia(mae.data).toLowerCase())} ao ${NOME_REF[mae.tipo].toLowerCase()}</span>` : ''}

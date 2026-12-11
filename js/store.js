@@ -6,7 +6,7 @@
   const PESSOAS_BASE = [
     { id: 'pai', nome: 'Dino', porDefeito: true, porcao: 1 },
     { id: 'mae', nome: 'Fátima', porDefeito: true, porcao: 1 },
-    { id: 'avo-colaco', nome: 'Avô Colaço', porDefeito: true, porcao: 1 },
+    { id: 'avo-colaco', nome: 'Avô Colaço', porDefeito: false, porcao: 1 },
     { id: 'avo-neca', nome: 'Avô Neca', porDefeito: false, porcao: 1 },
     { id: 'pedro', nome: 'Pedro', porDefeito: false, porcao: 1 },
     { id: 'xana', nome: 'Xana', porDefeito: false, porcao: 1 },
@@ -43,6 +43,12 @@
       if (!s.rotinas.some(r => r.acao === 'assado')) s.rotinas.push({ id: 'domingo-assado', dia: 0, refeicao: 'almoco', acao: 'assado' });
       s.versao = 3;
     }
+    // Pedro (2026-12-11): por defeito comem só o Dino e a Fátima; os avôs ficam como opção.
+    if (s.versao < 4) {
+      const colaco = s.pessoas.find(x => x.id === 'avo-colaco');
+      if (colaco) colaco.porDefeito = false;
+      s.versao = 4;
+    }
     if (!s.habitos) s.habitos = { sobras: true, saudavel: true };
     // Nomes verdadeiros dos pais (antes apareciam como Pai e Mãe).
     for (const x of s.pessoas || []) { if (x.id === 'pai' && x.nome === 'Pai') x.nome = 'Dino'; if (x.id === 'mae' && x.nome === 'Mãe') x.nome = 'Fátima'; }
@@ -64,7 +70,10 @@
       if (!p.favoritoDe) p.favoritoDe = p.favorito ? perfis.slice() : [];
       if (!p.aceitePor) p.aceitePor = [];
       if (!p.dispensadoPor) p.dispensadoPor = [];
+      if (!p.gostaPor) p.gostaPor = [];
+      if (!p.naoGostaPor) p.naoGostaPor = [];
     }
+    for (const x of s.pessoas) if (!x.alergias) x.alergias = [];
     return s;
   }
   const eu = () => (window.Casas && Casas.perfil()) ? Casas.perfil().id : null;
@@ -115,6 +124,19 @@
       save();
     },
     onChange: fn => listeners.add(fn),
+    // 👍/👎 de cada pessoa: 1, -1 ou 0. Também move a pontuação que ajuda as sugestões.
+    gosto(p) { const me = eu() || 'local'; return (p.gostaPor || []).includes(me) ? 1 : (p.naoGostaPor || []).includes(me) ? -1 : 0; },
+    opinar(id, v) {
+      const p = state.pratos.find(x => x.id === id), me = eu() || 'local';
+      if (!p) return 0;
+      const antes = Store.gosto(p), novo = antes === v ? 0 : v;
+      p.gostaPor = (p.gostaPor || []).filter(x => x !== me); p.naoGostaPor = (p.naoGostaPor || []).filter(x => x !== me);
+      if (novo === 1) p.gostaPor.push(me); if (novo === -1) p.naoGostaPor.push(me);
+      p.pontos = (p.pontos || 0) + (novo - antes); save();
+      return novo;
+    },
+    // Funcionalidades em teste: o interruptor geral + um por funcionalidade (por telemóvel).
+    teste: id => !!(state.definicoes.testes && state.definicoes['teste_' + id] !== false),
     uid,
 
     // Pratos

@@ -99,7 +99,7 @@
     if (e === 'nao-suportado') return `<p class="mute">${ios && !instalada ? 'No iPhone, os avisos só funcionam com a app no ecrã principal: no Safari toque em Partilhar e depois em "Adicionar ao ecrã principal". Depois abra a app por esse ícone e volte aqui.' : 'Este navegador não deixa mostrar avisos.'}</p>`;
     if (e === 'bloqueado') return `<p class="mute">Os avisos estão bloqueados nas definições do telemóvel para esta app. Para os ligar, abra as definições do navegador, procure "Notificações" e autorize a Cá em casa.</p>`;
     return `<p style="margin:0">Avisa à véspera para tirar do congelador ou pôr o bacalhau de molho, e lembra o que é o almoço (10h30) e o jantar (17h30).</p>
-      ${e === 'ligado' ? `<p class="fam-estado ok" style="margin:0"><span class="ponto"></span>Avisos ligados</p><div class="acoes"><button class="btn" id="av-testar">Experimentar um aviso</button><button class="btn" id="av-desligar">Desligar</button></div>`
+      ${e === 'ligado' ? `<p class="fam-estado ok" style="margin:0"><span class="ponto"></span>Avisos ligados</p><label class="check" style="min-height:44px"><input type="checkbox" data-def="avisoManha" ${Store.get().definicoes.avisoManha !== false ? 'checked' : ''}> Aviso de manhã (8h30) com o que há hoje e o que preparar</label><div class="acoes"><button class="btn" id="av-testar">Experimentar um aviso</button><button class="btn" id="av-desligar">Desligar</button></div>`
         : `<button class="btn pri full" id="av-ligar">Ligar os avisos</button>`}
       <p class="mute" style="margin:0;font-size:calc(14px * var(--esc))">${ios ? 'No iPhone aparecem quando abrem a app.' : 'Com a app instalada no telemóvel, aparecem mesmo com a app fechada (o telemóvel decide a hora exata). Com a app aberta, aparecem à hora certa.'}</p>`;
   }
@@ -110,7 +110,7 @@
     ['Como mudo de pessoa ou de casa?', 'Em cima, em qualquer ecrã, toque em «Mudar», ao lado do seu nome. Aparece «Quem está a usar?»: toque em quem é. A app lembra-se e da próxima vez entra logo com essa pessoa. Quem planeia mais de uma casa escolhe a seguir qual. Em Mais, na parte "Perfis e casas", pode criar perfis e casas novas.'],
     ['Onde vejo a receita?', 'No Início, no cartão da refeição de hoje, toque em "Receita". Também está em cada prato, em Pratos. Podem mudar a receita em "Editar prato", um passo por linha.'],
     ['Como guardo uma cópia dos dados?', 'Em Mais, na parte "Cópia de segurança", toque em "Guardar uma cópia". Fica um ficheiro nas transferências. Para voltar atrás, toque em "Repor uma cópia" e escolha esse ficheiro.'],
-    ['Como uso a lista no supermercado?', 'Em Compras, toque em "Estou na loja". A letra fica grande e o ecrã não se apaga. Vá tocando no que põe no carrinho: passa para o fundo da lista.'],
+    ['Como uso a lista no supermercado?', 'Em Compras, toque em "Estou na loja". A letra fica grande (e, se ligarem «Manter o ecrã ligado» em Mais, o ecrã não se apaga). Vá tocando no que põe no carrinho: passa para o fundo da lista.'],
     ['Enganei-me. Como desfaço?', 'Depois de cada mudança aparece em baixo o botão "Desfazer". Toque nele e fica como estava. O botão "Voltar" do telemóvel também volta ao ecrã anterior.'],
     ['Já cozinhei. Onde marco?', 'No Início, em baixo do prato, toque em "Já está feito". A app aprende os pratos de que gostam.'],
     ['Como partilho com a família?', 'Em Mais, na parte "A família", toque em "Convidar por WhatsApp". Quem abrir o link passa a ver o mesmo plano e a mesma lista.'],
@@ -164,8 +164,9 @@
       <h2 class="sub t" id="pessoas">Quem come</h2>
       <p class="mute" style="margin:0 16px">Normalmente à mesa: <b style="color:var(--ink)">${base.map(p => esc(p.nome)).join(', ') || 'ninguém'}</b>. No plano pode juntar mais pessoas a cada refeição.</p>
       <div class="linhas">${pessoas.map(p => `<div class="linha">
-          <span class="nome">${esc(p.nome)}</span>
+          <span class="nome">${esc(p.nome)}${(p.alergias || []).length ? `<br><span class="mute alerg-l">Alergias: ${esc(p.alergias.join(', '))}</span>` : ''}</span>
           <div class="ops">
+            <button class="btn" style="min-height:44px" data-alergias="${esc(p.id)}">Alergias</button>
             <label class="check" style="min-height:44px"><input type="checkbox" data-defeito="${esc(p.id)}" ${p.porDefeito ? 'checked' : ''}> Come cá sempre</label>
             <select data-porcao="${esc(p.id)}" aria-label="Porção de ${esc(p.nome)}">${PORCOES.map(([v, t]) => `<option value="${v}" ${+p.porcao === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
             ${['pai', 'mae'].includes(p.id) ? '' : `<button class="btn perigo" style="min-height:44px" data-rm-pessoa="${esc(p.id)}">Remover</button>`}
@@ -200,6 +201,11 @@
       <h2 class="sub t" id="definicoes">Ver e ouvir</h2>
       <div class="tamanhos" role="group" aria-label="Tamanho da letra">${tam.map(([k, t, px]) => `<button data-letra="${k}" aria-pressed="${d.letra === k}"><span style="font-size:${px}px">Aa</span><small>${t}</small></button>`).join('')}</div>
       <div class="linhas">${tog('botoes', 'Botões maiores')}${tog('contraste', 'Alto contraste')}${tog('escuro', 'Modo escuro')}</div>
+
+      <h2 class="sub t" id="ecra-l">Ecrã ligado</h2>
+      <div class="linhas"><label class="linha"><span>Manter o ecrã ligado<br><span class="mute" style="font-weight:500">Enquanto estão no modo loja ou a ver uma receita, o ecrã não se apaga. Cada pessoa escolhe, só neste telemóvel.</span></span><input type="checkbox" data-def="ecraLigado" ${d.ecraLigado ? 'checked' : ''}></label></div>
+
+      ${htmlTestes()}
 
       <h2 class="sub t" id="avancado">Para quem organiza</h2>
       <div class="linhas"><label class="linha"><span>Modo avançado<br><span class="mute" style="font-weight:500">Mostra rotinas, hábitos da casa, orçamento, marmitas e cozinhar a dobrar. Só neste telemóvel.</span></span><input type="checkbox" data-def="avancado" ${d.avancado ? 'checked' : ''}></label></div>

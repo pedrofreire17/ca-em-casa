@@ -544,3 +544,18 @@ h1.over { margin: 0; }
 .chip-txt b { color: var(--ink); font-weight: 700; }
 .chip-mudar { flex: none; padding: 6px 12px; border-radius: 99px; background: var(--acc-bg, var(--acc)); color: #fff; font-weight: 700; font-size: calc(14px * var(--esc)); }
 @media (min-width: 900px) { .perfil-barra { padding: 16px 24px 0; } }
+
+/* Novidades: continuar, filas, gosto, alergias */
+.continuar { margin: 0 16px; padding: 16px; display: grid; gap: 6px; justify-items: start; background: var(--bg); border: 1px solid var(--line); border-left: 5px solid var(--acc); border-radius: 16px; box-shadow: var(--sombra); }
+.continuar .t { font-size: calc(22px * var(--esc)); }
+.fila-h { display: flex; gap: 12px; overflow-x: auto; padding: 2px 16px 10px; scroll-snap-type: x proximity; }
+.fila-h .prato { flex: 0 0 calc(160px * var(--esc)); scroll-snap-align: start; }
+.alerta-al { display: block; font-weight: 800; color: #b42318; font-size: calc(15px * var(--esc)); }
+.alerg-l { font-weight: 700; font-size: calc(14px * var(--esc)); }
+.btn.gosto { min-width: 52px; }
+
+.acomp-l { display: block; font-weight: 700; font-size: calc(15px * var(--esc)); }
+.contador-leg { margin: 0 16px; padding: 12px 16px; display: flex; gap: 14px; align-items: center; background: var(--surf); border-radius: 16px; }
+.contador-leg.ok { background: #e6f4ea; }
+.cl-num { font-size: calc(34px * var(--esc)); font-weight: 800; line-height: 1; }
+.cl-num small { font-size: calc(16px * var(--esc)); font-weight: 700; color: var(--mute); }

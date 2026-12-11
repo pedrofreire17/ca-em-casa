@@ -96,7 +96,7 @@
         <p class="mute resumo-f" role="status">${pesquisa ? `A procurar em todos os pratos: ${lista.length}` : `${vista}${tipoComida !== 'todos' ? ` · ${TIPOS_COMIDA.find(x => x[0] === tipoComida)[1]}` : ''}${soFiltros.size ? ` · só ${SO.filter(x => soFiltros.has(x[0])).map(x => x[1].replace('€ ', '').toLowerCase()).join(', ')}` : ''}: ${lista.length} ${lista.length === 1 ? 'prato' : 'pratos'}`}${filtro !== 'nossos' || tipoComida !== 'todos' || soFiltros.size ? ' · <button class="lnk" id="limpar-f">Limpar filtros</button>' : ''}</p>
         <button class="btn full" id="novo">+ Adicionar um prato nosso</button>
       </div>
-      ${blocoSug}${corpo}
+      ${blocoFilasPratos()}${blocoSug}${corpo}
     </div>`;
     const inp = $('#pesquisa');
     inp.addEventListener('input', () => { pesquisa = inp.value; const pos = inp.selectionStart; renderPratos(); const n = $('#pesquisa'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -132,7 +132,7 @@
           <p class="mute" style="margin:0;font-weight:700">Custo estimado: <b style="color:var(--ink)">${eur(total)}</b> (${eur(total / porcoes)} por porção). ${+p.custoManual > 0 ? 'Valor escrito por vocês.' : 'Preços médios aproximados.'}</p>
           <h3 class="t" id="receita">Modo de preparação</h3>
           ${passos.length ? `<ol class="passos-r">${passos.map((t, n) => `<li><label><input type="checkbox" aria-label="Passo ${n + 1} feito"><span>${esc(t)}</span></label></li>`).join('')}</ol><p class="mute" style="margin:0">Toquem em cada passo à medida que o fazem.</p>` : `<p class="mute" style="margin:0">Ainda não há receita. Podem escrevê-la em «Editar prato».</p>`}
-          <div class="acoes"><button class="btn ${Store.ehFav(p) ? 'pri' : ''}" data-acao="fav">${Store.ehFav(p) ? '♥ Favorito' : '♡ Favorito'}</button><button class="btn" data-acao="editar">Editar prato</button></div>
+          <div class="acoes"><button class="btn ${Store.ehFav(p) ? 'pri' : ''}" data-acao="fav">${Store.ehFav(p) ? '♥ Favorito' : '♡ Favorito'}</button>${botoesGosto(p, true)}<button class="btn" data-acao="editar">Editar prato</button></div>
         </div></div>`;
     };
     folha.onclick = e => {
@@ -142,10 +142,12 @@
       else if (a === 'mais') { porcoes += 1; desenhar(); }
       else if (a === 'fav') { Store.alternarFavorito(p.id); Object.assign(p, Store.get().pratos.find(x => x.id === p.id)); desenhar(); }
       else if (a === 'editar') editarPrato(p.id);
+      else if (a === 'gosto-sim' || a === 'gosto-nao') { gostar(p.id, a === 'gosto-sim' ? 1 : -1); Object.assign(p, Store.get().pratos.find(x => x.id === p.id)); desenhar(); }
     };
     folha.onsubmit = null;
     desenhar();
     abrirFolha();
+    ligarEcra(true); // só se a pessoa o escolheu em Mais; larga-se ao fechar (novidades.js)
     folha.scrollTop = 0;
     if (irReceita) requestAnimationFrame(() => $('#receita')?.scrollIntoView({ block: 'start' }));
   }

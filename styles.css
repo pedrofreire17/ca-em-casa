@@ -553,3 +553,9 @@ h1.over { margin: 0; }
 .alerta-al { display: block; font-weight: 800; color: #b42318; font-size: calc(15px * var(--esc)); }
 .alerg-l { font-weight: 700; font-size: calc(14px * var(--esc)); }
 .btn.gosto { min-width: 52px; }
+
+.acomp-l { display: block; font-weight: 700; font-size: calc(15px * var(--esc)); }
+.contador-leg { margin: 0 16px; padding: 12px 16px; display: flex; gap: 14px; align-items: center; background: var(--surf); border-radius: 16px; }
+.contador-leg.ok { background: #e6f4ea; }
+.cl-num { font-size: calc(34px * var(--esc)); font-weight: 800; line-height: 1; }
+.cl-num small { font-size: calc(16px * var(--esc)); font-weight: 700; color: var(--mute); }

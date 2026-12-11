@@ -6,7 +6,7 @@
   const PESSOAS_BASE = [
     { id: 'pai', nome: 'Dino', porDefeito: true, porcao: 1 },
     { id: 'mae', nome: 'Fátima', porDefeito: true, porcao: 1 },
-    { id: 'avo-colaco', nome: 'Avô Colaço', porDefeito: true, porcao: 1 },
+    { id: 'avo-colaco', nome: 'Avô Colaço', porDefeito: false, porcao: 1 },
     { id: 'avo-neca', nome: 'Avô Neca', porDefeito: false, porcao: 1 },
     { id: 'pedro', nome: 'Pedro', porDefeito: false, porcao: 1 },
     { id: 'xana', nome: 'Xana', porDefeito: false, porcao: 1 },
@@ -42,6 +42,12 @@
     if (s.versao < 3) {
       if (!s.rotinas.some(r => r.acao === 'assado')) s.rotinas.push({ id: 'domingo-assado', dia: 0, refeicao: 'almoco', acao: 'assado' });
       s.versao = 3;
+    }
+    // Pedro (2026-12-11): por defeito comem só o Dino e a Fátima; os avôs ficam como opção.
+    if (s.versao < 4) {
+      const colaco = s.pessoas.find(x => x.id === 'avo-colaco');
+      if (colaco) colaco.porDefeito = false;
+      s.versao = 4;
     }
     if (!s.habitos) s.habitos = { sobras: true, saudavel: true };
     // Nomes verdadeiros dos pais (antes apareciam como Pai e Mãe).

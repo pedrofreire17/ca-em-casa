@@ -57,7 +57,7 @@
   function novoRascunho() {
     const base = Store.get().pessoas.filter(p => p.porDefeito).map(p => p.id);
     const slots = {};
-    for (const d of Plano.proximosDias(14)) for (const t of ['almoco', 'jantar']) slots[chave(d, t)] = { ativo: true, pessoas: [...base], sopa: false };
+    for (const d of Plano.proximosDias(14)) for (const t of ['almoco', 'jantar']) slots[chave(d, t)] = { ativo: true, pessoas: [...base], sopa: true };
     aplicarRotinas(slots);
     return { slots, dias: Plano.proximosDias(7), terEmConta: '' };
   }

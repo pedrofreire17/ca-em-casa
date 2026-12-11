@@ -87,6 +87,7 @@
     let w = 1 + Math.max(-0.8, (p.pontos || 0) * 0.15);
     if (Store.ehFav(p)) w *= 2;
     if (p.habitual) w *= 2.5; // os pratos que a família costuma fazer
+    if (window.Legumes) w *= Legumes.bonus(p); // mais legumes e legumes da época
     if (ctx.saudavel && p.leve) w *= 1.6;
     if (ctx.saudavel && p.pesado) w *= 0.35;
     if ((p.epoca || []).includes(mes)) w *= 1.5;
@@ -156,6 +157,7 @@
     }
     if (h.sobras !== false) planearSobras(ctx.refeicoes, ctx.porId);
     escolherSopas(todos, ctx.refeicoes, itens, rnd);
+    if (window.Legumes) Legumes.juntarAcompanhamentos(ctx.refeicoes, ctx.porId);
     return { criado: new Date().toISOString(), terEmConta, itens, refeicoes: ctx.refeicoes, loja: null, marcados: {}, extras: [] };
   }
 
@@ -258,7 +260,8 @@
       const filhas = plano.refeicoes.filter(x => x.estado === 'restos' && x.deId === r.id);
       const nPrato = r.estado === 'cozinhar' ? doses(r) + filhas.reduce((s, x) => s + doses(x), 0) : 0;
       const nSopa = doses(r);
-      for (const [p, n] of [[porId[r.pratoId], nPrato], [porId[r.sopaId], nSopa]]) if (p && n) for (const i of p.ingredientes) {
+      const ac = r.acompId && window.Legumes && Legumes.acompanhamento(r.acompId);
+      for (const [p, n] of [[porId[r.pratoId], nPrato], [porId[r.sopaId], nSopa], [ac && { nome: ac.nome, ingredientes: ac.ingredientes }, ac ? nSopa : 0]]) if (p && n) for (const i of p.ingredientes) {
         if ((plano.itens || []).includes(i.nome)) continue; // já há em casa
         const k = `${i.nome}|${i.unidade}`;
         const cur = soma.get(k) || { nome: i.nome, unidade: i.unidade, seccao: i.seccao || 'Outros', qtd: 0, custo: 0, pratos: new Set() };

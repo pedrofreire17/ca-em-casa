@@ -29,7 +29,7 @@
         // A sopa é uma panela para várias refeições: troca-se em todas as que a partilham.
         if (curso === 'sopa' && x.sopaId) { const velha = x.sopaId; pl.refeicoes.forEach(y => { if (y.sopaId === velha) y.sopaId = novo; }); }
         if (curso !== 'sopa') pl.refeicoes.forEach(y => { if (y.deId === id) y.pratoId = novo; });
-        x[campo] = novo; if (curso === 'sopa') x.querSopa = true; else { x.estado = 'cozinhar'; delete x.deId; }
+        x[campo] = novo; if (curso === 'sopa') x.querSopa = true; else { x.estado = 'cozinhar'; delete x.deId; x.acompId = null; Legumes.juntarAcompanhamentos([x], Object.fromEntries(Store.get().pratos.map(p => [p.id, p]))); }
       });
       folha.close();
       toast('Trocado');

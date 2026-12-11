@@ -103,11 +103,27 @@
     desenhar(); abrirFolha();
   }
 
+  /* ---------- Mais legumes: acompanhamento por refeição e contador semanal ---------- */
+  function htmlAcomp(r, compacta) {
+    if (r.estado !== 'cozinhar') return '';
+    const a = r.acompId && Legumes.acompanhamento(r.acompId);
+    if (!a) return r.acompTirado && !compacta ? `<span class="acomp-l mute">Sem legumes de acompanhamento <button class="lnk" data-acomp="${r.id}" data-ac="mudar">pôr</button></span>` : '';
+    const n = (r.pessoas || []).length;
+    return `<span class="acomp-l">🥦 Com ${esc(a.nome.toLowerCase())} <span class="mute">(≈ ${Legumes.PORCAO_G} g por pessoa${n ? `, ${n * Legumes.PORCAO_G >= 1000 ? (n * Legumes.PORCAO_G / 1000).toLocaleString('pt-PT') + ' kg' : n * Legumes.PORCAO_G + ' g'} no total` : ''})</span>${compacta ? '' : ` <button class="lnk" data-acomp="${r.id}" data-ac="mudar">mudar</button> <button class="lnk" data-acomp="${r.id}" data-ac="tirar">tirar</button>`}</span>`;
+  }
+  function htmlContador() {
+    const { plano, pratos } = Store.get();
+    if (!plano || plano.passo !== 'feito' || !plano.refeicoes.length) return '';
+    const c = Legumes.contador(plano, pratos);
+    return `<section class="contador-leg ${c.ok ? 'ok' : ''}" aria-label="Legumes na semana"><span class="cl-num">${c.com}<small> de ${c.total}</small></span><span><b>refeições com legumes</b><br><span class="mute">${c.ok ? 'Meta cumprida! 👍' : `Meta da semana: ${c.meta}. Faltam ${c.meta - c.com}.`}</span></span></section>`;
+  }
+
   /* ---------- Eventos destas novidades ---------- */
   ecra.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.gosto) gostar(t.dataset.pid, +t.dataset.gosto);
     else if (t.dataset.alergias) editarAlergias(t.dataset.alergias);
+    else if (t.dataset.acomp) Store.mudarPlano(pl => { const r = pl.refeicoes.find(x => x.id === t.dataset.acomp); if (r) Legumes.mudarAcomp(r, t.dataset.ac); });
     else if (t.id === 'ver-historico') abrirHistorico();
   });
   // Se a pessoa escolheu manter o ecrã ligado, larga-se ao fechar a receita.

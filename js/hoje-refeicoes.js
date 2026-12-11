@@ -15,6 +15,7 @@
         ${r.sopaId && r.estado !== 'takeaway' && r.estado !== 'fora' ? `<span class="hoje-l">${ic('sopa', '🥣', 'mini')} Com ${esc((pratoPorId(r.sopaId)?.nome || 'sopa').toLowerCase())}</span>` : ''}
         ${mae ? `<span class="hoje-l mute">Do ${NOME_REF[mae.tipo].toLowerCase()} ${mae.data === Plano.iso(new Date()) ? 'de hoje' : `de ${esc(Plano.nomeDia(mae.data, true).toLowerCase())}`}</span>` : ''}
         ${rest ? `<span class="hoje-l">${esc(rest.nome)}${rest.pedido ? ` · ${esc(rest.pedido)}` : ''}</span>` : r.estado === 'takeaway' ? `<button class="btn" data-ref="${r.id}">Escolher o restaurante</button>` : ''}
+        ${htmlAcomp(r, false)}
         ${r.estado === 'cozinhar' && p && Plano.avisoAlergia(p, r.pessoas) ? `<span class="alerta-al">⚠ ${esc(Plano.avisoAlergia(p, r.pessoas))}</span>` : ''}
         <span class="hoje-l mute">${esc(nomesPessoas(r.pessoas))}${(() => { const k = Plano.kcalRef(r, porIdPratos()); return k ? ` · ${kcalTxt(k)} por pessoa` : ''; })()}</span>
         <div class="acoes">${r.feito ? `<button class="btn" data-feito="${r.id}">Afinal ainda não</button>` : `<button class="btn pri" data-feito="${r.id}">✓ Já está feito</button>`}<button class="btn" data-trocar="${r.id}">Trocar</button>${(r.estado === 'cozinhar') && p?.preparacao?.length ? `<button class="btn" data-receita="${esc(p.id)}">${ic('livro', '📖')} Receita</button>` : ''}${r.estado === 'cozinhar' && p ? botoesGosto(p) : ''}${rest ? botoesEncomenda(rest) : ''}</div>
@@ -35,6 +36,7 @@
     ecra.innerHTML = `<div class="pag" style="gap:18px">
       <div class="topo-ini"><div><span class="over">${esc(hoje.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1 class="t hoje-t">Hoje</h1></div><button class="btn ajuda-b" id="ajuda" aria-label="Ajuda">${ic('ajuda', '?')} Ajuda</button></div>
       ${htmlContinuar()}
+      ${htmlContador()}
       ${deHoje.length ? deHoje.map(r => cartaoHoje(r, NOME_REF[r.tipo])).join('')
         : acabou ? `<div class="bloco"><h2 class="t">O plano acabou</h2><p class="mute">Todas as refeições planeadas já passaram. Façam o plano dos próximos dias.</p><button class="btn pri" id="nova-semana">Planear os próximos dias</button></div>`
         : `<div class="bloco"><h2 class="t">Hoje não há refeições planeadas</h2>${prox ? `<p class="mute">A próxima é ${esc(Plano.nomeDia(prox.data, true).toLowerCase())} ao ${NOME_REF[prox.tipo].toLowerCase()}: <b style="color:var(--ink)">${esc(nomeR(prox))}</b>.</p>` : ''}</div>`}

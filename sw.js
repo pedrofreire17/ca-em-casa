@@ -1,5 +1,5 @@
 // Guarda a app no telemóvel para abrir sem rede.
-const CACHE = 'ca-em-casa-v6';
+const CACHE = 'ca-em-casa-v7';
 const FICHEIROS = ['./', './index.html', './styles.css', './js/dishes.js', './js/store.js', './js/plano.js', './js/sync.js', './js/avisos.js', './js/app.js', './icon.svg', './manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHEIROS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== AVISOS).map(k => caches.delete(k)))).then(() => self.clients.claim())));

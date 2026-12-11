@@ -4,7 +4,7 @@
   const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const DIAS_LONGO = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const LOJAS = [
-    { id: 'continente', nome: 'Continente', site: 'https://www.continente.pt/' },
+    { id: 'continente', nome: 'Continente', site: 'https://www.continente.pt/', pesquisa: q => `https://www.continente.pt/pesquisa/?q=${encodeURIComponent(q)}` },
     { id: 'pingodoce', nome: 'Pingo Doce', site: 'https://www.pingodoce.pt/' },
     { id: 'lidl', nome: 'Lidl', site: 'https://www.lidl.pt/' },
     { id: 'mercadona', nome: 'Mercadona', site: 'https://info.mercadona.pt/pt' },
@@ -227,7 +227,8 @@
     }
     for (const e of plano.extras || []) soma.set(`extra|${e}`, { nome: e, unidade: '', seccao: 'Outros', qtd: 0, custo: 0, pratos: new Set(), extra: true });
     const pref = (window.Store && plano.loja && window.Store.get().preferidos?.[plano.loja]) || {};
-    const itens = [...soma.values()].map(x => ({ ...x, chave: `${x.nome}|${x.unidade}`, texto: formatarQtd(x.qtd, x.unidade), preferido: pref[x.nome] || '' }));
+    const links = (window.Store && plano.loja && window.Store.get().preferidosLink?.[plano.loja]) || {};
+    const itens = [...soma.values()].map(x => ({ ...x, chave: `${x.nome}|${x.unidade}`, texto: formatarQtd(x.qtd, x.unidade), preferido: pref[x.nome] || '', link: links[x.nome] || '' }));
     itens.sort((a, b) => (ORDEM.indexOf(a.seccao) - ORDEM.indexOf(b.seccao)) || a.nome.localeCompare(b.nome, 'pt'));
     return itens;
   }

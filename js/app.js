@@ -472,6 +472,15 @@
     </div>`;
   }
   // Passo 5: lista para ir marcando
+  // Link para ver o produto no site da loja: o link guardado no preferido, ou a pesquisa do site.
+  function linkProduto(i, loja) {
+    if (!loja?.pesquisa) return '';
+    return i.link || loja.pesquisa(i.preferido || i.nome);
+  }
+  function btnVerLoja(i, loja) {
+    const url = linkProduto(i, loja);
+    return url ? `<a class="ver-loja" data-ver-loja href="${esc(url)}" target="_blank" rel="noopener" aria-label="Ver ${esc(i.nome)} no ${esc(loja.nome)}">Ver<span class="ver-l"> no ${esc(loja.nome)}</span> ↗</a>` : '';
+  }
   function htmlLista(comPassos) {
     const { pratos, pessoas, plano } = Store.get();
     const itens = Plano.lista(pratos, pessoas, plano);
@@ -482,7 +491,7 @@
     for (const i of itens) {
       if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h3 class="sec t">${esc(i.seccao)}</h3><ul class="compras">`; sec = i.seccao; }
       const m = !!plano.marcados[i.chave];
-      corpo += `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}${i.pratos.size ? `<small>${esc([...i.pratos].join(', '))}</small>` : ''}</span><b>${esc(i.texto)}</b></label>${!i.extra && loja ? `<button class="pref-b" data-pref="${esc(i.nome)}" aria-label="Produto preferido para ${esc(i.nome)}">${i.preferido ? '★' : '☆'}</button>` : ''}</li>`;
+      corpo += `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}${i.pratos.size ? `<small>${esc([...i.pratos].join(', '))}</small>` : ''}</span><b>${esc(i.texto)}</b></label>${btnVerLoja(i, loja)}${!i.extra && loja ? `<button class="pref-b" data-pref="${esc(i.nome)}" aria-label="Produto preferido para ${esc(i.nome)}">${i.preferido ? '★' : '☆'}</button>` : ''}</li>`;
     }
     if (sec) corpo += '</ul>';
     const pct = itens.length ? Math.round(feitos / itens.length * 100) : 0;
@@ -513,7 +522,7 @@
     const itens = Plano.lista(pratos, pessoas, plano);
     const falta = itens.filter(i => !plano.marcados[i.chave]), ja = itens.filter(i => plano.marcados[i.chave]);
     const loja = Plano.LOJAS.find(l => l.id === plano.loja);
-    const li = i => { const m = !!plano.marcados[i.chave]; return `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}</span><b>${esc(i.texto)}</b></label></li>`; };
+    const li = i => { const m = !!plano.marcados[i.chave]; return `<li><label class="${m ? 'feito' : ''}"><input type="checkbox" data-marcar="${esc(i.chave)}" ${m ? 'checked' : ''}><span class="nm">${esc(i.nome)}${i.preferido ? `<em class="pref">★ ${esc(i.preferido)}</em>` : ''}</span><b>${esc(i.texto)}</b></label>${btnVerLoja(i, loja)}</li>`; };
     let sec = '', corpo = '';
     for (const i of falta) { if (i.seccao !== sec) { corpo += `${sec ? '</ul>' : ''}<h3 class="sec t">${esc(i.seccao)}</h3><ul class="compras loja-l">`; sec = i.seccao; } corpo += li(i); }
     if (sec) corpo += '</ul>';
@@ -674,15 +683,31 @@
     const { plano, preferidos } = Store.get();
     const loja = Plano.LOJAS.find(l => l.id === plano.loja);
     const atual = preferidos[plano.loja]?.[nome] || '';
+    const linkAtual = Store.get().preferidosLink?.[plano.loja]?.[nome] || '';
+    const comLink = !!loja?.pesquisa;
     folha.innerHTML = `<form class="folha" style="padding-top:18px" id="f-pref"><div class="corpo">
       <span class="over">Preferido no ${esc(loja?.nome || '')}</span>
       <h2 class="t">${esc(nome)}</h2>
       <p class="mute" style="margin:0">Que marca ou produto costumam comprar? Aparece na lista sempre que forem a este supermercado.</p>
       <label class="campo">Produto preferido<input id="pref-txt" value="${esc(atual)}" placeholder="Ex.: marca, tamanho, a do talho"></label>
+      ${comLink ? `<label class="campo">Link do produto no ${esc(loja.nome)} (opcional)<input id="pref-link" type="text" inputmode="url" autocapitalize="off" spellcheck="false" value="${esc(linkAtual)}" placeholder="https://www.continente.pt/produto/…"></label>
+      <p class="mute" style="margin:0;font-size:calc(14px * var(--esc))">Abram o produto no site do ${esc(loja.nome)}, copiem o endereço e colem aqui. Assim o botão «Ver» abre logo esse produto.</p>
+      <a class="btn" target="_blank" rel="noopener" href="${esc(loja.pesquisa(atual || nome))}">Procurar no site do ${esc(loja.nome)} ↗</a>
+      <p class="erro-campo" id="pref-erro" hidden>O link tem de ser do site do ${esc(loja.nome)} (começa por ${esc(loja.site)}).</p>` : ''}
       <div class="acoes">${atual ? '<button type="button" class="btn perigo" data-acao="limpar">Tirar</button>' : ''}<button type="button" class="btn" data-acao="fechar">Cancelar</button><button class="btn pri">Guardar</button></div>
     </div></form>`;
-    folha.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.acao === 'fechar') folha.close(); else if (b.dataset.acao === 'limpar') { Store.definirPreferido(plano.loja, nome, ''); folha.close(); } };
-    folha.onsubmit = e => { e.preventDefault(); Store.definirPreferido(plano.loja, nome, $('#pref-txt').value.trim()); folha.close(); toast('Guardado'); };
+    folha.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.acao === 'fechar') folha.close(); else if (b.dataset.acao === 'limpar') { Store.definirPreferido(plano.loja, nome, '', ''); folha.close(); } };
+    folha.onsubmit = e => {
+      e.preventDefault();
+      let link;
+      if (comLink) {
+        link = $('#pref-link').value.trim();
+        if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
+        if (link && !link.toLowerCase().startsWith(loja.site.toLowerCase()) && !link.toLowerCase().startsWith(loja.site.replace('://www.', '://').toLowerCase())) { $('#pref-erro').hidden = false; $('#pref-link').focus(); return; }
+      }
+      Store.definirPreferido(plano.loja, nome, $('#pref-txt').value.trim(), link);
+      folha.close(); toast('Guardado');
+    };
     abrirFolha();
   }
   function novaRotina() {

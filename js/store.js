@@ -28,6 +28,7 @@
     if (!s.rotinas) s.rotinas = [];
     if (!s.historico) s.historico = [];
     if (!s.preferidos) s.preferidos = {};
+    if (!s.preferidosLink) s.preferidosLink = {};
     if (!s.restaurantes) s.restaurantes = [];
     // Hábitos da família (dito pelo Pedro): o avô Colaço come sempre; o avô Neca vem aos almoços de fim de semana.
     if (!s.versao || s.versao < 2) {
@@ -133,9 +134,13 @@
     apagarRotina(id) { state.rotinas = state.rotinas.filter(r => r.id !== id); save(); },
 
     // Produto preferido de cada ingrediente, por loja
-    definirPreferido(loja, nome, texto) {
+    definirPreferido(loja, nome, texto, link) {
       const m = state.preferidos[loja] || (state.preferidos[loja] = {});
       if (texto) m[nome] = texto; else delete m[nome];
+      if (link !== undefined) {
+        const l = state.preferidosLink[loja] || (state.preferidosLink[loja] = {});
+        if (link) l[nome] = link; else delete l[nome];
+      }
       save();
     },
 

@@ -249,6 +249,10 @@ textarea { width: 100%; min-height: 120px; resize: vertical; }
 .pref { display: block; font-style: normal; font-size: calc(14px * var(--esc)); font-weight: 700; color: #a16207; }
 .pref-b { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; font-size: 22px; color: #a16207; }
 .pref-b:hover { background: var(--surf); }
+.ver-loja { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 12px; color: var(--acc); font-weight: 600; font-size: calc(14px * var(--esc)); text-decoration: none; white-space: nowrap; }
+.ver-loja:hover { background: var(--surf); }
+@media (max-width: 520px) { .ver-loja .ver-l { display: none; } }
+.erro-campo { margin: 0; color: #b42318; font-size: calc(14px * var(--esc)); }
 .compras label.feito .pref { opacity: 0.55; }
 
 /* Passos já feitos: tocar para voltar */

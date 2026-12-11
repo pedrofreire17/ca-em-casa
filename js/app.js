@@ -13,8 +13,8 @@
   const UNIDADES = ['g', 'kg', 'ml', 'l', 'un', 'dente', 'molho', 'colher'];
   const mesAtual = new Date().getMonth() + 1;
 
-  // Visual "profissional" (à espera da aprovação do Pedro): ícones desenhados em vez de emojis
-  // e pratos com ícone por tipo de comida. Liga-se com ?visual=pro ou nas definições.
+  // Visual "profissional" (aprovado pelo Pedro, 2026-12-11; o antigo ainda abre com ?visual=antigo): ícones desenhados em vez de emojis
+  // e pratos com ícone por tipo de comida.
   const pro = () => document.documentElement.dataset.visual === 'pro';
   // Ícones de linha (vários desenhos da biblioteca Lucide, licença ISC).
   const P_IC = {
@@ -75,7 +75,7 @@
     r.toggleAttribute('data-contraste', !!d.contraste);
     r.toggleAttribute('data-botoes', !!d.botoes);
     const qv = new URLSearchParams(location.search).get('visual');
-    r.dataset.visual = qv || d.visual || 'antigo';
+    r.dataset.visual = qv || d.visual || 'pro';
   }
 
   // Imagem desenhada de um prato: fundo nas cores do prato, um prato visto de cima com comida.

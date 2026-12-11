@@ -6,11 +6,10 @@ android {
     applicationId 'pt.caemcasa.app'
     minSdk 24
     targetSdk 35
-    versionCode 3
-    versionName '1.2'
+    versionCode 4
+    versionName '1.3'
   }
   signingConfigs { release { storeFile file('../ca-em-casa.jks'); storePassword System.getenv('KS_PASS'); keyAlias 'caemcasa'; keyPassword System.getenv('KS_PASS') } }
   buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }
